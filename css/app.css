@@ -394,3 +394,45 @@ table.t th { font-size: .76rem; color: var(--ink-3); font-family: var(--f-mono);
   #app { background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- 탐구 답 · 꼬리 질문 · 탐구 보고서 ---------- */
+.inq-item { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; text-align: left; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; }
+.inq-item.done { border-color: var(--accent); background: var(--accent-soft); }
+.inq-no { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-mono); font-weight: 600; font-size: .85rem; background: var(--card-2); border: 1px solid var(--line); color: var(--ink-2); }
+.inq-item.done .inq-no { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.inq-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.inq-q { display: block; font-weight: 600; line-height: 1.5; }
+.inq-q.big { font-size: 1.02rem; margin: 0; padding: 10px 12px; background: var(--card-2); border-radius: 12px; }
+.inq-a { display: block; font-size: .88rem; color: var(--ink-2); }
+.inq-hint { display: block; font-size: .82rem; color: var(--accent); font-weight: 600; }
+.lab { display: block; font-family: var(--f-mono); font-size: .68rem; font-weight: 600; letter-spacing: .06em; color: var(--ink-3); }
+.tailq { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; align-items: start; padding: 10px 12px; border: 2px solid var(--hot); background: var(--hot-soft); border-radius: 12px; font-weight: 600; color: var(--ink); }
+.tailq svg { width: 20px; height: 20px; color: var(--hot); margin-top: 2px; }
+.tailq .lab { color: var(--hot); }
+.tailq.sm { padding: 6px 10px; font-size: .86rem; border-width: 1.5px; }
+.tailbox { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 2px dashed var(--hot); border-radius: 14px; background: var(--hot-soft); }
+.tailbox > .row svg { width: 20px; height: 20px; color: var(--hot); }
+.tailbox textarea { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%; }
+.stems .chip { cursor: pointer; background: var(--card); white-space: normal; text-align: left; }
+.chip.tailchip { background: var(--hot-soft); color: var(--hot); border-color: transparent; }
+.chip.tailchip svg { width: 14px; height: 14px; }
+.tail-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--hot); border-radius: 12px; background: var(--card); }
+.tail-row.on { background: var(--hot-soft); border-color: var(--hot); }
+.tail-row .star { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
+.tail-row .star svg { width: 20px; height: 20px; }
+.tail-row.on .star { color: #fff; background: var(--hot); border-color: var(--hot); }
+.tail-row.on .star svg { fill: currentColor; }
+.tail-text { margin: 2px 0 0; font-weight: 600; }
+.rep-site .flow { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.flow .f-q { padding: 8px 10px; background: var(--card-2); border-radius: 10px; font-weight: 600; }
+.flow .f-a { margin-left: 12px; padding: 4px 10px; border-left: 3px solid var(--accent); font-size: .95rem; }
+.flow .tailq { margin-left: 24px; }
+.rep-ph { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rep-ph img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+.rf { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.rf p { margin: 2px 0 0; }
+@media print {
+  .printing .top, .printing .tabs, .printing .player, .printing .no-print, .printing .rep-site .btn, .printing .rf + .btn, .printing .card > .btn { display: none !important; }
+  .printing body { background: #fff; }
+  .printing .card, .printing .tail-row { box-shadow: none; break-inside: avoid; }
+}

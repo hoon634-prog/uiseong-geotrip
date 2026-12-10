@@ -131,7 +131,7 @@
       (n >= 12 ? '<div class="card" style="text-align:center;border:3px double var(--hot)"><span class="eyebrow">완주 인증</span><h2 class="h-display" style="font-size:1.5rem">의성 지질명소 12곳 완주</h2><p>' + esc(p.name || '탐험가') + ' 님은 의성 국가지질공원의 지질명소 12곳 답사를 모두 마쳤습니다.</p><p class="mono small muted">' + new Date(last).toLocaleDateString('ko-KR') + '</p></div>' : '') +
       ui.sec('배지', '<div class="stack">' + BADGES.map(function (b) { var ok = !!b.ok(); return '<div class="badge ' + (ok ? 'on' : 'off') + '"><span class="ic">' + ic(b.ic) + '</span><span><b>' + b.t + '</b><br><span class="small muted">' + b.d + '</span></span></div>'; }).join('') + '</div>') +
       '<details class="card"' + (p.name ? '' : ' open') + '><summary>내 정보 적기</summary><label class="field">이름<input id="pf-name" maxlength="20" autocomplete="off" value="' + esc(p.name) + '"></label><label class="field">학년 · 반 · 번호<input id="pf-cls" maxlength="30" autocomplete="off" value="' + esc(p.cls) + '" placeholder="예: 2학년 3반 12번"></label><button class="btn primary" data-act="profile-save">저장</button><p class="small muted">이름과 기록은 이 기기에만 저장되고 어디로도 전송되지 않습니다.</p></details>' +
-      '<div class="list">' + li('#notes', 'note', '나의 조사 노트', S.notes.length + '개 기록') + li('#prep', 'bag', '답사 준비', '준비물 · 안전 · 약속') + '</div>' };
+      '<div class="list">' + (GEO.inq ? li('#report', 'list', '나의 탐구 보고서', '탐구 ' + GEO.inq.counts().ans + '개 · 꼬리 질문 ' + GEO.inq.counts().tail + '개') : '') + li('#notes', 'note', '나의 조사 노트', S.notes.length + '개 기록') + li('#prep', 'bag', '답사 준비', '준비물 · 안전 · 약속') + '</div>' };
   };
   V.acts['profile-save'] = function () { S.profile.name = $('#pf-name').value.trim(); S.profile.cls = $('#pf-cls').value.trim(); A.save(); A.toast('저장했어요.'); V.render(true); };
 
@@ -158,7 +158,7 @@
   V.acts['course-map'] = function (t) { V.setMapCourse(t.dataset.id); location.hash = '#map'; };
 
   /* ---------- 도구 목록 ---------- */
-  V.views.tools = function () { return { title: '탐구 도구', back: true, html: '<div class="list">' + li('#clino', 'angle', '클리노미터', '스마트폰으로 지층이 기운 각도와 방향 재기') + li('#speed', 'speed', '공룡 속도 계산기', '발 길이와 걸음 간격으로 골반 높이와 빠르기 구하기') + li('#notes', 'note', '조사 노트', '사진 · 측정값 · 관찰 기록 ' + S.notes.length + '개') + li('#ar', 'lens', 'AR 렌즈', '노두에 설명과 과거 환경 겹쳐 보기') + '</div><div class="card flat"><b>측정은 과학의 언어</b><p class="small">“많이 기울었다”보다 “남동쪽으로 40° 기울었다”가 훨씬 많은 것을 알려 줍니다. 재고, 적고, 비교해 보세요.</p></div>' }; };
+  V.views.tools = function () { return { title: '탐구 도구', back: true, html: '<div class="list">' + li('#clino', 'angle', '클리노미터', '스마트폰으로 지층이 기운 각도와 방향 재기') + li('#speed', 'speed', '공룡 속도 계산기', '발 길이와 걸음 간격으로 골반 높이와 빠르기 구하기') + li('#notes', 'note', '조사 노트', '사진 · 측정값 · 관찰 기록 ' + S.notes.length + '개') + (GEO.inq ? li('#report', 'list', '탐구 보고서', '탐구 답과 꼬리 질문 모아 보기') : '') + li('#ar', 'lens', 'AR 렌즈', '노두에 설명과 과거 환경 겹쳐 보기') + '</div><div class="card flat"><b>측정은 과학의 언어</b><p class="small">“많이 기울었다”보다 “남동쪽으로 40° 기울었다”가 훨씬 많은 것을 알려 줍니다. 재고, 적고, 비교해 보세요.</p></div>' }; };
 
   /* ---------- 묻고 답하기 ---------- */
   function helperOut(q) {
@@ -181,7 +181,7 @@
       '<div class="card"><b>글자 크기</b>' + seg('font', [['m', '보통'], ['l', '크게'], ['xl', '아주 크게']]) + '<b>화면 밝기</b>' + seg('theme', [['auto', '기기 설정'], ['light', '밝게'], ['dark', '어둡게']]) + '<b>해설 읽는 속도</b>' + seg('rate', [[0.85, '천천히'], [1, '보통'], [1.2, '빠르게']]) + '</div>' +
       '<div class="card"><b>위치 사용</b>' + seg('loc', [[true, '앱을 열면 켜기'], [false, '필요할 때만']]) + '<p class="small muted">위치는 가까운 명소 안내, 도착 스탬프, 지도 표시에만 쓰이며 기기 밖으로 나가지 않습니다.</p><b>나침반 보정</b>' + seg('decl', [[true, '보정함 (진짜 북쪽 기준)'], [false, '보정 안 함']]) + '<p class="small muted">나침반은 진짜 북쪽에서 서쪽으로 약 8° 치우친 방향을 가리킵니다. 보정을 켜면 진짜 북쪽 기준으로 바꿔 보여 줘요.</p></div>' +
       '<div class="list">' + li('#about', 'info', '앱 소개와 자료 출처', '') + '</div>' +
-      '<div class="card"><b>기록 지우기</b><p class="small muted">스탬프, 퀴즈 결과, 조사 노트, 내 정보를 이 기기에서 모두 지웁니다.</p><button class="btn" data-act="reset">' + ic('trash') + '모두 지우기</button></div>' };
+      '<div class="card"><b>기록 지우기</b><p class="small muted">스탬프, 퀴즈 결과, 조사 노트, 탐구 답과 꼬리 질문, 내 정보를 이 기기에서 모두 지웁니다.</p><button class="btn" data-act="reset">' + ic('trash') + '모두 지우기</button></div>' };
   };
   V.acts.reset = function () { A.sheet('<h2 class="h2">정말 모두 지울까요?</h2><p>스탬프 ' + A.stampCount() + '개, 조사 노트 ' + S.notes.length + '개를 포함한 모든 기록이 사라지고 되돌릴 수 없습니다.</p><button class="btn hot block" data-act="reset-yes">네, 모두 지웁니다</button><button class="btn block" data-act="close-sheet">취소</button>'); };
   V.acts['reset-yes'] = function () { try { localStorage.removeItem(A.KEY); } catch (e) { } location.hash = '#home'; location.reload(); };
@@ -194,7 +194,7 @@
   /* ---------- 화면 전환 ---------- */
   var root, navs = 0, TABS = [['home', 'home', '홈'], ['map', 'map', '지도'], ['ar', 'lens', 'AR'], ['study', 'book', '학습'], ['pass', 'pass', '패스']];
   var TOP = { home: 1, map: 1, ar: 1, study: 1, pass: 1 };
-  var TABOF = { sites: 'home', site: 'home', audio: 'home', prep: 'home', courses: 'home', course: 'home', story: 'home', concept: 'study', quiz: 'study', glossary: 'study', timeline: 'study', tools: 'study', clino: 'study', speed: 'study', notes: 'study', helper: 'study', prefs: 'home', about: 'home' };
+  var TABOF = { sites: 'home', site: 'home', audio: 'home', prep: 'home', courses: 'home', course: 'home', story: 'home', concept: 'study', quiz: 'study', glossary: 'study', timeline: 'study', tools: 'study', clino: 'study', speed: 'study', notes: 'study', report: 'pass', helper: 'study', prefs: 'home', about: 'home' };
   function parse() { var h = (location.hash || '#home').slice(1); try { h = decodeURIComponent(h); } catch (e) { } var i = h.indexOf('-'); return i < 0 ? { name: h || 'home', arg: null } : { name: h.slice(0, i), arg: h.slice(i + 1) }; }
   function paint(el) { $$('canvas[data-scene]', el).forEach(function (c) { try { GEO.scene.paint(c, c.dataset.scene); } catch (e) { } }); }
   V.paint = paint;
