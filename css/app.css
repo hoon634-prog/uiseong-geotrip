@@ -436,3 +436,42 @@ table.t th { font-size: .76rem; color: var(--ink-3); font-family: var(--f-mono);
   .printing body { background: #fff; }
   .printing .card, .printing .tail-row { box-shadow: none; break-inside: avoid; }
 }
+
+/* 현장 탐구 동기 (이상한 장면 → 내 짐작 → 꼭 알고 싶은 것)와 나의 탐구 이야기 */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mot-card { border-left: 4px solid var(--accent); display: flex; flex-direction: column; gap: 8px; }
+.mot-card p { margin: 0; }
+.mot-title { font-size: 1.05rem; }
+.mot-sum, .chain { display: flex; flex-direction: column; gap: 6px; }
+.blk { padding: 9px 12px; border-radius: 12px; background: var(--card-2); line-height: 1.55; font-size: .93rem; }
+.blk .lab { margin-bottom: 1px; }
+.blk.want { background: var(--accent-soft); }
+.blk.learn { border-left: 3px solid var(--accent); }
+.blk.empty { color: var(--ink-3); border: 1.5px dashed var(--line); background: transparent; }
+.blk .orig { display: block; margin-top: 4px; }
+.dn { text-align: center; color: var(--ink-3); font-size: .72rem; line-height: .9; }
+.motive { padding: 11px 13px; border-radius: 12px; border: 2px solid var(--accent); background: var(--card); font-weight: 700; line-height: 1.6; }
+.motive mark { background: var(--accent-soft); color: inherit; padding: 0 3px; border-radius: 4px; }
+.story-card { display: flex; flex-direction: column; gap: 10px; }
+.story-card .tailq { margin: 0; }
+.other-mot { gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.other-mot:first-child { border-top: 0; padding-top: 0; }
+.mini-mot { margin: 8px 0 2px; padding: 8px 11px; border-radius: 10px; background: var(--accent-soft); font-size: .9rem; font-weight: 600; }
+.mstep { display: flex; gap: 6px; margin: 4px 0 12px; }
+.mstep span { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.mstep span.on { background: var(--accent); }
+.pzl { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 12px; }
+.pz { position: relative; display: block; width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); text-align: left; font: inherit; font-weight: 700; line-height: 1.45; font-size: .95rem; cursor: pointer; }
+.pz small { display: block; font-weight: 500; color: var(--ink-3); font-size: .78rem; margin-top: 1px; }
+.pz.on { border: 2px solid var(--accent); background: var(--accent-soft); padding-right: 84px; }
+.pz.on::after { content: '✓ 골랐어요'; position: absolute; right: 12px; top: 10px; color: var(--accent); font-size: .8rem; font-weight: 700; }
+.pzfree { padding: 10px 12px; border: 2px dashed var(--line); border-radius: 14px; display: flex; flex-direction: column; gap: 6px; }
+.pzfree.on { border-color: var(--accent); background: var(--accent-soft); }
+.pzfree b { font-size: .93rem; }
+.picked { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); margin: 4px 0 12px; display: flex; flex-direction: column; }
+.guess { padding: 9px 12px; border-radius: 12px; border: 1.5px dashed var(--line); margin: -4px 0 12px; font-size: .92rem; }
+.row2 { display: flex; gap: 8px; }
+.row2 .btn { flex: 1; }
+.remind { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); margin: 4px 0 10px; display: flex; flex-direction: column; gap: 2px; font-size: .92rem; line-height: 1.5; }
+.mot-quote { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-weight: 600; margin-bottom: 6px; display: flex; flex-direction: column; }
+.lab .st { font-family: var(--f-body); font-size: .8rem; }

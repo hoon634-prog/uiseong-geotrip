@@ -181,7 +181,7 @@
       '<div class="card"><b>글자 크기</b>' + seg('font', [['m', '보통'], ['l', '크게'], ['xl', '아주 크게']]) + '<b>화면 밝기</b>' + seg('theme', [['auto', '기기 설정'], ['light', '밝게'], ['dark', '어둡게']]) + '<b>해설 읽는 속도</b>' + seg('rate', [[0.85, '천천히'], [1, '보통'], [1.2, '빠르게']]) + '</div>' +
       '<div class="card"><b>위치 사용</b>' + seg('loc', [[true, '앱을 열면 켜기'], [false, '필요할 때만']]) + '<p class="small muted">위치는 가까운 명소 안내, 도착 스탬프, 지도 표시에만 쓰이며 기기 밖으로 나가지 않습니다.</p><b>나침반 보정</b>' + seg('decl', [[true, '보정함 (진짜 북쪽 기준)'], [false, '보정 안 함']]) + '<p class="small muted">나침반은 진짜 북쪽에서 서쪽으로 약 8° 치우친 방향을 가리킵니다. 보정을 켜면 진짜 북쪽 기준으로 바꿔 보여 줘요.</p></div>' +
       '<div class="list">' + li('#about', 'info', '앱 소개와 자료 출처', '') + '</div>' +
-      '<div class="card"><b>기록 지우기</b><p class="small muted">스탬프, 퀴즈 결과, 조사 노트, 탐구 답과 꼬리 질문, 내 정보를 이 기기에서 모두 지웁니다.</p><button class="btn" data-act="reset">' + ic('trash') + '모두 지우기</button></div>' };
+      '<div class="card"><b>기록 지우기</b><p class="small muted">스탬프, 퀴즈 결과, 조사 노트, 탐구 동기, 탐구 답과 꼬리 질문, 내 정보를 이 기기에서 모두 지웁니다.</p><button class="btn" data-act="reset">' + ic('trash') + '모두 지우기</button></div>' };
   };
   V.acts.reset = function () { A.sheet('<h2 class="h2">정말 모두 지울까요?</h2><p>스탬프 ' + A.stampCount() + '개, 조사 노트 ' + S.notes.length + '개를 포함한 모든 기록이 사라지고 되돌릴 수 없습니다.</p><button class="btn hot block" data-act="reset-yes">네, 모두 지웁니다</button><button class="btn block" data-act="close-sheet">취소</button>'); };
   V.acts['reset-yes'] = function () { try { localStorage.removeItem(A.KEY); } catch (e) { } location.hash = '#home'; location.reload(); };
