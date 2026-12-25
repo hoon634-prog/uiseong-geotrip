@@ -52,16 +52,64 @@
       (bi >= 0 ? '<div class="acts">' + (prev ? '<a class="btn" href="#concept-' + prev.id + '">이전 단계</a>' : '<a class="btn" href="#study">학습 목록</a>') + (next ? '<a class="btn primary" href="#concept-' + next.id + '">다음: ' + esc(next.t) + '</a>' : '<a class="btn primary" href="#quiz-is">기초 끝! 퀴즈 풀기</a>') + '</div>' : ''),
       init: function () { if (!S.read[c.id]) { S.read[c.id] = Date.now(); A.save(); } } };
   };
-  /* 개념 카드 읽어 주기 */
-  function speakable(x) { return x.replace(/\s*[=+]\s*/g, ', ').replace(/→/g, ', '); }
-  function conceptQ(c, seg) {
-    var q = [{ seg: seg, t: c.t, x: (c.lv === 'base' ? '기초 ' + c.n + '단계. ' : '') + c.t + '.' }];
-    c.easy.forEach(function (p) { guide.split(p).forEach(function (x) { q.push({ seg: seg, t: c.t, x: speakable(x.trim()) }); }); });
-    q.push({ seg: seg, t: c.t, x: '한 줄 정리. ' + speakable(c.tip) });
-    return q;
+  /* 개념 카드 읽어 주기(선생님 목소리 파일 concept-카드id.mp3가 있으면 그 파일로) */
+  V.acts['play-concept'] = function (t) { var c = concept(t.dataset.id); if (!c) return; guide.playList({ id: 'concept-' + c.id, name: c.lv === 'base' ? '기초 ' + c.n + '단계' : '개념 카드', href: '#concept-' + c.id }, guide.concept(c, 0)); };
+  V.acts['play-base'] = function () { var q = [], base = ui.baseList(); base.forEach(function (c, i) { q = q.concat(guide.concept(c, i)); }); guide.playList({ id: 'base', name: '기초 ' + base.length + '단계 이어 듣기', href: '#study' }, q); };
+
+  /* ---------- 선생님용: 목소리 녹음 대본 ---------- */
+  var VS = { st: {}, busy: false };
+  function vstat(f) { var s = VS.st[f]; return s === true ? '<span class="vst ok">' + ic('check') + '올라감</span>' : s === false ? '<span class="vst">아직 없음</span>' : ''; }
+  V.views.voice = function () {
+    var U = guide.units(), groups = [], gi = {}, need = U.filter(function (u) { return !u.opt; }).length, chars = U.reduce(function (a, u) { return a + (u.opt ? 0 : u.text.length); }, 0);
+    U.forEach(function (u, k) { if (!gi[u.group]) { gi[u.group] = { t: u.group, list: [] }; groups.push(gi[u.group]); } gi[u.group].list.push(k); });
+    var checked = Object.keys(VS.st).length, have = U.filter(function (u) { return VS.st[u.f] === true; }).length;
+    return { title: '목소리 녹음 대본', back: true, html:
+      '<div class="card prose"><span class="eyebrow">선생님용</span><h2 class="h2">내 목소리로 해설 만들기</h2>' +
+        '<p>아래 대본을 AI 음성 서비스(내 목소리를 학습시킨 것)에 붙여 넣어 MP3로 만들거나, 직접 읽어 녹음하세요. 파일 이름을 <b>대본에 적힌 그대로</b> 저장해 앱 폴더 안의 <span class="mono">audio</span> 폴더에 넣고, 앱을 다시 올리면(Netlify·GitHub) 학생들의 앱이 그 파일을 틉니다.</p>' +
+        '<p>일부만 만들어도 됩니다. 파일이 없는 부분은 지금처럼 기기 음성이 읽어요. <b>선택</b> 표시가 붙은 파일은 없어도 해설이 끊기지 않습니다.</p>' +
+        '<p class="small muted">꼭 필요한 파일 ' + need + '개(대본 약 ' + (Math.round(chars / 1000) * 1000).toLocaleString('ko-KR') + '자, 읽으면 약 ' + Math.round(chars / 330) + '분 분량) · 선택 파일 ' + (U.length - need) + '개. 파일 하나가 화면의 한 부분(명소 해설 한 꼭지, 개념 카드 한 장)과 같습니다.</p>' +
+        '<div class="acts"><button class="btn primary" data-act="voice-txt">' + ic('note') + '대본 전체를 글 파일로 받기</button><button class="btn" data-act="voice-check"' + (VS.busy ? ' disabled' : '') + '>' + ic('check') + (VS.busy ? '확인하는 중…' : '올라간 파일 확인') + '</button></div>' +
+        (checked ? '<p class="small" id="voice-sum">' + (have ? '올라간 파일 ' + have + '개 / 전체 ' + U.length + '개' : '아직 올라간 파일이 없어요.') + '</p>' : '<p class="small muted" id="voice-sum">' + (GEO.env.artifact ? '이 미리보기에서는 파일을 확인할 수 없어요. 게시한 주소(Netlify·GitHub)에서 확인하세요.' : '‘올라간 파일 확인’을 누르면 이 주소에 올라간 파일을 하나씩 확인합니다.') + '</p>') + '</div>' +
+      '<details class="card"><summary>만들 때 주의할 점</summary><div class="prose small">' +
+        '<p><b>파일 형식</b>: MP3(.mp3). 파일 이름은 영문 소문자와 숫자 그대로(예: <span class="mono">beteul-1.mp3</span>), 한글 이름이나 띄어쓰기를 넣지 마세요.</p>' +
+        '<p><b>대본 고치기</b>: 읽기 편하게 말을 조금 바꿔도 됩니다. 다만 화면의 글과 크게 달라지지 않게 해 주세요(글과 소리를 함께 보는 학생이 있습니다).</p>' +
+        '<p><b>AI 음성 서비스</b>: 내 목소리로만 만들고, 서비스 약관에서 만든 음성을 수업 자료로 공개해도 되는지 확인하세요. 앱의 ‘오디오 가이드’ 화면에는 “' + esc(GEO.voiceNote || '') + '”라는 안내가 나옵니다(<span class="mono">js/data-study.js</span>의 <span class="mono">GEO.voiceNote</span>에서 고칠 수 있음).</p>' +
+        '<p><b>파일을 바꿀 때</b>: 같은 이름으로 새 파일을 올리면, 이미 받아 둔 기기는 옛 파일을 계속 씁니다. 바꾼 뒤에는 <span class="mono">sw.js</span> 맨 위의 <span class="mono">geotrip-voice-1</span>을 <span class="mono">geotrip-voice-2</span>처럼 올려 주세요.</p>' +
+        '<p><b>여러 파일 받기</b>: 서비스에서 파일을 여러 개 받을 때 크롬이 매번 저장 위치를 묻게 하려면, 크롬 설정 → 다운로드 → ‘다운로드 전에 각 파일의 저장 위치 확인’을 켜면 이름을 바로 바꿔 저장할 수 있습니다.</p>' +
+      '</div></details>' +
+      groups.map(function (g) {
+        return ui.sec(esc(g.t), '<div class="card vlist">' + g.list.map(function (k) { var u = U[k];
+          return '<div class="vline"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="mono vf">' + esc(u.f) + '.mp3</span>' + (u.opt ? '<span class="chip">선택</span>' : '') + '<span class="vs" data-f="' + esc(u.f) + '">' + vstat(u.f) + '</span></div>' +
+            '<b class="small">' + esc(u.label) + '</b><p class="small vtext">' + esc(u.text) + '</p>' +
+            '<div class="row" style="gap:6px"><button class="btn sm" data-act="voice-copy" data-k="' + k + '" data-w="f">이름 복사</button><button class="btn sm" data-act="voice-copy" data-k="' + k + '" data-w="t">대본 복사</button></div></div>'; }).join('') + '</div>');
+      }).join('') };
+  };
+  function copyText(txt, label) {
+    var fall = function () { A.sheet('<h2 class="h2">' + esc(label) + '</h2><p class="small muted">아래 글을 길게 눌러 모두 선택한 뒤 복사하세요.</p><textarea rows="10" style="width:100%" readonly>' + esc(txt) + '</textarea><button class="btn block" data-act="close-sheet">닫기</button>'); var ta = $('.sheet textarea'); if (ta) { ta.focus(); ta.select(); } };
+    try { if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(txt).then(function () { A.toast(label + '을(를) 복사했어요.'); }, fall); return; } } catch (e) { }
+    fall();
   }
-  V.acts['play-concept'] = function (t) { var c = concept(t.dataset.id); if (!c) return; guide.playList({ id: 'concept-' + c.id, name: c.lv === 'base' ? '기초 ' + c.n + '단계' : '개념 카드', href: '#concept-' + c.id }, conceptQ(c, 0)); };
-  V.acts['play-base'] = function () { var q = [], base = ui.baseList(); base.forEach(function (c, i) { q = q.concat(conceptQ(c, i)); }); guide.playList({ id: 'base', name: '기초 ' + base.length + '단계 이어 듣기', href: '#study' }, q); };
+  V.acts['voice-copy'] = function (t) { var u = guide.units()[+t.dataset.k]; if (!u) return; if (t.dataset.w === 'f') copyText(u.f + '.mp3', '파일 이름'); else copyText(u.text, '대본'); };
+  V.acts['voice-txt'] = function () {
+    var U = guide.units(), g = null, out = ['의성 지오트립 — 선생님 목소리 녹음 대본', '', '파일마다 [파일 이름] 아래의 글을 읽어 MP3로 만들고, 그 이름 그대로 앱 폴더의 audio 폴더에 넣으세요.', '(선택) 표시가 붙은 파일은 없어도 됩니다. 없는 부분은 기기 음성이 읽습니다.', ''];
+    U.forEach(function (u) { if (u.group !== g) { g = u.group; out.push('', '==================== ' + g + ' ====================', ''); } out.push('[' + u.f + '.mp3]' + (u.opt ? ' (선택)' : '') + '  ' + u.label, u.text, ''); });
+    var txt = out.join('\r\n');
+    try {
+      var url = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/plain;charset=utf-8' })), a = document.createElement('a');
+      a.href = url; a.download = '의성지오트립-녹음대본.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      A.toast('대본 파일을 받았어요(다운로드 폴더).');
+    } catch (e) { copyText(txt, '대본 전체'); }
+  };
+  V.acts['voice-check'] = function () {
+    if (VS.busy) return; if (GEO.env.artifact) { A.toast('게시한 주소(Netlify·GitHub)에서 확인해 주세요.'); return; }
+    var U = guide.units(), i = 0, n = 0; VS.busy = true; V.render(true);
+    function next() {
+      if (i >= U.length) { if (n === 0) { VS.busy = false; if (parse().name === 'voice') V.render(true); } return; }
+      var u = U[i++]; n++;
+      GEO.voice.head(u.f).then(function (ok) { VS.st[u.f] = ok; var el = $('.vs[data-f="' + u.f + '"]'); if (el) el.innerHTML = vstat(u.f); var sm = $('#voice-sum'); if (sm) sm.textContent = '확인하는 중… ' + i + ' / ' + U.length; n--; next(); });
+    }
+    for (var k = 0; k < 4; k++) next();
+  };
 
   /* ---------- 퀴즈 ---------- */
   var QZ = { key: null, list: [], i: 0, pick: null, right: 0 };
@@ -116,7 +164,7 @@
   var BADGES = [
     { t: '공룡 박사', d: '제오리 + 만천리', ic: 'foot', ok: function () { return S.stamps.jeori && S.stamps.mancheon; } },
     { t: '퇴적 탐정', d: '쌍호리 · 해망산 · 누룩바위 · 점곡', ic: 'layers', ok: function () { return S.stamps.ssangho && S.stamps.haemang && S.stamps.nuruk && S.stamps.jeomgok; } },
-    { t: '화산 탐험가', d: '구산동응회암 + 금성산 + 빙계계곡', ic: 'star', ok: function () { return S.stamps.gusandong && S.stamps.geumseong && S.stamps.binggye; } },
+    { t: '화산 탐험가', d: '구산동응회암 + 금성산 + 빙계군립공원', ic: 'star', ok: function () { return S.stamps.gusandong && S.stamps.geumseong && S.stamps.binggye; } },
     { t: '지형 읽는 눈', d: '안계분지 + 베틀바위', ic: 'compass', ok: function () { return S.stamps.angye && S.stamps.beteul; } },
     { t: '기초 다지기', d: '학습 탭의 기초 단계를 모두 읽기', ic: 'book', ok: function () { return ui.baseList().every(function (c) { return S.read[c.id]; }); } },
     { t: '공통 과목 통과', d: '공통 과목(통합과학) 범위 퀴즈 모두 정답', ic: 'quiz', ok: function () { return qSet('is').every(function (q) { return S.quiz[q.id] === true; }); } },
@@ -146,7 +194,7 @@
       '<div class="list">' + li('#courses', 'route', '추천 코스 보기', '반나절 코스 4개 · 하루 코스 1개') + li('#audio', 'sound', '오디오 가이드 미리 듣기', '') + '</div>' +
       '<div class="card flat"><b>문의</b><p class="small">의성 국가지질공원 담당: 의성군청 환경과 <span class="mono">054-830-6607</span><br>누리집: <span class="mono">www.usc.go.kr/geopark</span></p><p class="small muted">탐방 시설, 해설 프로그램, 단체 방문은 의성군에 미리 확인하세요.</p></div>' };
   };
-  V.changes = { pack: function (t) { S.pack[t.dataset.i] = t.checked; A.save(); }, 'map-course': function (t) { V.acts['map-course'](t); }, 'pref-rate': function (t) { V.acts['pref-rate'](t); } };
+  V.changes = { pack: function (t) { S.pack[t.dataset.i] = t.checked; A.save(); }, 'map-course': function (t) { V.acts['map-course'](t); }, 'pref-rate': function (t) { V.acts['pref-rate'](t); }, 'pref-voice': function (t) { V.acts['pref-voice'](t); } };
   V.views.courses = function () { return { title: '추천 코스', back: true, html: '<p class="muted">이동 시간은 차량 기준 어림값입니다. 계절, 인원, 도로 사정에 따라 달라져요.</p><div class="stack">' + GEO.courses.map(function (c) { return '<a class="card" href="#course-' + c.id + '" style="text-decoration:none;color:inherit"><div class="row"><h2 class="h2 grow">' + esc(c.name) + '</h2><span class="chip">' + esc(c.time) + '</span></div><p class="small">' + esc(c.d) + '</p><div class="chips">' + c.stops.map(function (id) { var s = A.site(id); return '<span class="chip ' + s.cat + '">' + s.no + '. ' + esc(s.name.replace(/^의성 /, '')) + '</span>'; }).join('') + '</div></a>'; }).join('') + '</div>' }; };
   V.views.course = function (id) {
     var c = GEO.courses.filter(function (x) { return x.id === id; })[0]; if (!c) return V.views.courses();
@@ -180,7 +228,7 @@
     return { title: '설정', back: true, html:
       '<div class="card"><b>글자 크기</b>' + seg('font', [['m', '보통'], ['l', '크게'], ['xl', '아주 크게']]) + '<b>화면 밝기</b>' + seg('theme', [['auto', '기기 설정'], ['light', '밝게'], ['dark', '어둡게']]) + '<b>해설 읽는 속도</b>' + seg('rate', [[0.85, '천천히'], [1, '보통'], [1.2, '빠르게']]) + '</div>' +
       '<div class="card"><b>위치 사용</b>' + seg('loc', [[true, '앱을 열면 켜기'], [false, '필요할 때만']]) + '<p class="small muted">위치는 가까운 명소 안내, 도착 스탬프, 지도 표시에만 쓰이며 기기 밖으로 나가지 않습니다.</p><b>나침반 보정</b>' + seg('decl', [[true, '보정함 (진짜 북쪽 기준)'], [false, '보정 안 함']]) + '<p class="small muted">나침반은 진짜 북쪽에서 서쪽으로 약 8° 치우친 방향을 가리킵니다. 보정을 켜면 진짜 북쪽 기준으로 바꿔 보여 줘요.</p></div>' +
-      '<div class="list">' + li('#about', 'info', '앱 소개와 자료 출처', '') + '</div>' +
+      '<div class="list">' + li('#about', 'info', '앱 소개와 자료 출처', '') + li('#voice', 'sound', '선생님용: 목소리 녹음 대본', '해설을 선생님 목소리(AI 음성이나 직접 녹음)로 바꾸기') + '</div>' +
       '<div class="card"><b>기록 지우기</b><p class="small muted">스탬프, 퀴즈 결과, 조사 노트, 탐구 동기, 탐구 답과 꼬리 질문, 내 정보를 이 기기에서 모두 지웁니다.</p><button class="btn" data-act="reset">' + ic('trash') + '모두 지우기</button></div>' };
   };
   V.acts.reset = function () { A.sheet('<h2 class="h2">정말 모두 지울까요?</h2><p>스탬프 ' + A.stampCount() + '개, 조사 노트 ' + S.notes.length + '개를 포함한 모든 기록이 사라지고 되돌릴 수 없습니다.</p><button class="btn hot block" data-act="reset-yes">네, 모두 지웁니다</button><button class="btn block" data-act="close-sheet">취소</button>'); };
@@ -188,15 +236,15 @@
   V.views.about = function () { return { title: '앱 소개', back: true, html:
     '<div class="card prose"><h2 class="h2">의성 지오트립</h2><p>고등학생이 의성 국가지질공원의 지질명소 12곳을 답사하면서 과학 교과 내용을 현장에서 확인하도록 돕는 학습용 앱입니다. 해설을 듣고, AR 렌즈로 노두를 비춰 보고, 지층의 기울기를 재고, 퀴즈로 정리합니다.</p><p>교과 연결은 <b>2022 개정 교육과정</b>을 따릅니다. 공통 과목인 통합과학1·2와 과학탐구실험1, 일반 선택 「지구과학」(특히 ‘지구의 역사와 한반도의 암석’ 단원과 지질공원 성취기준), 진로 선택 「지구시스템과학」과 이어지도록 구성했습니다.</p><p>지구과학을 아직 배우지 않은 학생도 함께할 수 있게, 모든 해설은 낱말 풀이부터 시작하고 학습 탭에 ‘기초 단계’를 두었습니다.</p><p><b>이 앱은 의성군이나 의성 국가지질공원이 만든 공식 앱이 아닙니다.</b> 학교 수업을 위해 만든 비공식 학습 도구이며, 탐방 시설과 운영 정보는 바뀔 수 있으니 방문 전 의성군에 확인하세요.</p></div>' +
     ui.sec('내용의 바탕이 된 자료', '<div class="card"><ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px" class="small">' + GEO.sources.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="small muted">해설 문장은 위 자료의 사실과 수치를 바탕으로 고등학생 눈높이에 맞게 새로 쓴 것입니다. 연구가 진행되면 해석이 달라질 수 있습니다.</p></div>') +
-    ui.sec('그림과 사진', '<div class="card"><p class="small">명소 화면의 그림은 실제 사진이 아니라 특징을 강조해 그린 장면 일러스트입니다. 직접 찍은 사진을 <span class="mono">img/sites/명소ID.jpg</span> (예: <span class="mono">jeori.jpg</span>) 이름으로 넣으면 그림 대신 사진이 보입니다. 자세한 방법은 앱 폴더의 사용 설명서를 보세요.</p></div>') +
-    ui.sec('기기에 저장되는 것', '<div class="card"><p class="small">이름, 스탬프, 퀴즈 결과, 조사 노트와 사진은 이 기기의 브라우저 저장소에만 보관됩니다. 서버로 보내지 않으며, 브라우저 데이터를 지우면 함께 사라집니다.</p></div>') }; };
+    ui.sec('그림과 사진', '<div class="card"><p class="small">사진이 있는 명소(해망산, 점곡퇴적층, 베틀바위, 구산동응회암, 안계분지)는 맨 위에 현장 사진이 보이고, ‘현장 사진’ 묶음에서 여러 장을 크게 볼 수 있습니다. ' + esc(GEO.photoCredit || '') + '. ‘함께 들르는 곳’의 송내리 공룡발자국 화석산지 사진은 2022년 7월에 카메라로 찍었습니다. 사진이 없는 명소의 그림은 특징을 강조해 그린 장면 일러스트라서 실제 모습과 다를 수 있어요.</p><p class="small">사진을 더 넣으려면 맨 위 사진은 <span class="mono">img/sites/명소ID.jpg</span> (예: <span class="mono">jeori.jpg</span>), 묶음 사진은 <span class="mono">jeori-2.jpg</span>, <span class="mono">jeori-3.jpg</span> 이름으로 넣습니다. 자세한 방법은 앱 폴더의 사용 설명서를 보세요.</p></div>') +
+    ui.sec('기기에 저장되는 것', '<div class="card"><p class="small">이름, 스탬프, 퀴즈 결과, 조사 노트와 사진은 이 기기의 브라우저 저장소에만 보관됩니다. 서버로 보내지 않으며, 브라우저 데이터를 지우면 함께 사라집니다. 글자를 골라 ‘구글 AI 모드로 묻기’를 누를 때만 고른 글자가 구글 검색으로 보내집니다.</p></div>') }; };
 
   /* ---------- 화면 전환 ---------- */
   var root, navs = 0, TABS = [['home', 'home', '홈'], ['map', 'map', '지도'], ['ar', 'lens', 'AR'], ['study', 'book', '학습'], ['pass', 'pass', '패스']];
   var TOP = { home: 1, map: 1, ar: 1, study: 1, pass: 1 };
-  var TABOF = { sites: 'home', site: 'home', audio: 'home', prep: 'home', courses: 'home', course: 'home', story: 'home', concept: 'study', quiz: 'study', glossary: 'study', timeline: 'study', tools: 'study', clino: 'study', speed: 'study', notes: 'study', report: 'pass', helper: 'study', prefs: 'home', about: 'home' };
+  var TABOF = { sites: 'home', site: 'home', poi: 'home', audio: 'home', prep: 'home', courses: 'home', course: 'home', story: 'home', concept: 'study', quiz: 'study', glossary: 'study', timeline: 'study', tools: 'study', clino: 'study', speed: 'study', notes: 'study', report: 'pass', helper: 'study', prefs: 'home', about: 'home', voice: 'home' };
   function parse() { var h = (location.hash || '#home').slice(1); try { h = decodeURIComponent(h); } catch (e) { } var i = h.indexOf('-'); return i < 0 ? { name: h || 'home', arg: null } : { name: h.slice(0, i), arg: h.slice(i + 1) }; }
-  function paint(el) { $$('canvas[data-scene]', el).forEach(function (c) { try { GEO.scene.paint(c, c.dataset.scene); } catch (e) { } }); }
+  function paint(el) { $$('canvas[data-scene]', el).forEach(function (c) { try { GEO.scene.paint(c, c.dataset.scene, { lazy: true }); } catch (e) { } }); }
   V.paint = paint;
   V.render = function (keep) {
     var r = parse(), y = window.scrollY, arSite = null;

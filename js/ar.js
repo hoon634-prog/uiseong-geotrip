@@ -33,7 +33,8 @@
   AR.close = function (silent) {
     if (!st) return; var id = st.site.id; stopCam(); cancelAnimationFrame(st.raf);
     window.removeEventListener('resize', onResize); window.removeEventListener('devicemotion', onMotion, true); window.removeEventListener('deviceorientation', onOri, true); window.removeEventListener('deviceorientationabsolute', onOri, true);
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { }
+    /* AR 설명 읽기만 멈춘다(그사이 켠 오디오 가이드 해설은 계속) */
+    try { if (window.speechSynthesis && !GEO.guide.playing) { GEO.guide.token = null; speechSynthesis.cancel(); } } catch (e) { }
     if (st.photoUrl) URL.revokeObjectURL(st.photoUrl);
     st.el.remove(); st = null; document.body.style.overflow = '';
     if (!silent) { if (V.canBack && V.canBack()) history.back(); else location.hash = '#site-' + id; }
@@ -115,7 +116,8 @@
     if (on) { st.focus = k; st.sel = -1; } else if (st.focus === k) st.focus = ['time', 'tpl', 'dip', 'geo'].filter(function (x) { return x === 'tpl' ? st.tool.tpl : st.tool[x]; })[0] || null;
     draw();
   }
-  function speak() { var s = st.site, txt = st.sel >= 0 ? s.look[st.sel].k + '. ' + s.look[st.sel].d + ' 미션. ' + s.look[st.sel].m : s.quick; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; if (GEO.guide.voice) u.voice = GEO.guide.voice; u.rate = S.prefs.rate || 1; speechSynthesis.speak(u); } catch (e) { A.toast('이 기기는 음성 읽기를 지원하지 않아요.'); } }
+  /* 오디오 가이드와 같은 목소리·읽기 방식(가장 자연스러운 목소리, 문장 잇기, 기호를 말로)으로 읽는다 */
+  function speak() { var s = st.site, txt = st.sel >= 0 ? s.look[st.sel].k + '. ' + s.look[st.sel].d + ' 미션. ' + s.look[st.sel].m : s.quick; try { GEO.guide.once(txt); } catch (e) { A.toast('이 기기는 음성 읽기를 지원하지 않아요.'); } }
 
   /* ---------- 센서: 기울기(경사 가이드)와 방향(방향 라벨) ---------- */
   function sensors(k) {

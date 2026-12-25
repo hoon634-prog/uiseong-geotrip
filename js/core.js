@@ -31,7 +31,7 @@
 
   /* ---------- 저장 ---------- */
   var KEY = 'geotrip.v1';
-  var def = { profile: { name: '', cls: '' }, stamps: {}, quiz: {}, looks: {}, pack: {}, read: {}, notes: [], prefs: { font: 'm', theme: 'auto', rate: 1, loc: false, decl: true, mode: 'std', words: true } };
+  var def = { profile: { name: '', cls: '' }, stamps: {}, quiz: {}, looks: {}, pack: {}, read: {}, notes: [], prefs: { font: 'm', theme: 'auto', rate: 1, loc: false, decl: true, mode: 'std', words: true, voice: '' } };
   var state = def;
   try { var raw = JSON.parse(localStorage.getItem(KEY) || '{}'); state = Object.assign({}, def, raw); state.prefs = Object.assign({}, def.prefs, raw.prefs || {}); state.profile = Object.assign({}, def.profile, raw.profile || {}); if (!state.read || typeof state.read !== 'object') state.read = {}; } catch (e) { state = def; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } }
@@ -71,60 +71,340 @@
   function stampCount() { return Object.keys(state.stamps).length; }
   function quizPerfect(s) { return s.quiz.every(function (q, i) { return state.quiz[s.id + '-' + i] === true; }); }
 
-  /* ---------- 오디오 가이드(음성 합성) ---------- */
+  /* ---------- 오디오 가이드(기기 음성 + 선생님 목소리 파일) ---------- */
   var synth = window.speechSynthesis;
+  /* 괄호 뒤 조사를 괄호 속 말에 맞춘다: 틈(절리)이 → 틈, 절리가 / 사암(모래가 굳은 암석)과 → 사암, 모래가 굳은 암석과 */
+  var PAIR = { '이': ['이', '가'], '가': ['이', '가'], '은': ['은', '는'], '는': ['은', '는'], '을': ['을', '를'], '를': ['을', '를'], '과': ['과', '와'], '와': ['과', '와'],
+    '이나': ['이나', '나'], '나': ['이나', '나'], '이며': ['이며', '며'], '며': ['이며', '며'], '이라고': ['이라고', '라고'], '라고': ['이라고', '라고'], '이라는': ['이라는', '라는'], '라는': ['이라는', '라는'] };
+  function josa(word, tail) {
+    var c = word.charCodeAt(word.length - 1) - 0xAC00, j = c >= 0 && c < 11172 ? c % 28 : -1;   /* 받침 번호: 0 없음, 8 ㄹ, -1 한글 아님 */
+    if (j < 0) return tail;
+    var m = tail.match(/^(?:으로|로)(.*)$/); if (m) return (j === 0 || j === 8 ? '로' : '으로') + m[1];
+    return PAIR[tail] ? PAIR[tail][j ? 0 : 1] : tail;
+  }
+  /* 소리 내어 읽기 좋게 기호와 단위를 말로 바꾼다. 기기 음성과 녹음 대본이 같은 글을 쓴다 */
+  function say(x) {
+    return String(x == null ? '' : x)
+      /* 괄호 속 말은 쉼표로 끊어 읽는다. 바로 뒤에 조사가 붙으면 조사는 괄호 속 말에 붙인다: 줄무늬(층리)와 → 줄무늬, 층리와 */
+      .replace(/\s*\(([^()]*)\)([가-힣]+)/g, function (m, a, t) { a = a.trim(); return a ? ', ' + a + josa(a, t) : t; }).replace(/\s*\(([^()]*)\)/g, ', $1, ')
+      .replace(/\s*[=+]\s*/g, ', ').replace(/\s*→\s*/g, ', ').replace(/[·…]/g, ', ').replace(/\s*:\s*(?!\d)/g, ', ')
+      .replace(/(\d)\s*~\s*(\d)/g, '$1에서 $2').replace(/~/g, ' ')
+      .replace(/(\d)\s*km\b/g, '$1킬로미터').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터').replace(/(\d)\s*m\b/g, '$1미터')
+      .replace(/(\d)\s*(?:°C|℃)/g, '$1도').replace(/(\d)\s*°/g, '$1도').replace(/(\d)\s*%/g, '$1퍼센트')
+      .replace(/\bAR\b/g, '에이알').replace(/[‘’“”"「」『』]/g, '')
+      .replace(/,(\s*,)+/g, ',').replace(/\s+,/g, ',').replace(/,\s*([.!?])/g, '$1').replace(/^[\s,]+|[\s,]+$/g, '')
+      .replace(/\s{2,}/g, ' ').trim();
+  }
+  /* 짧은 문장은 이어서 한 번에 읽는다(문장마다 따로 읽으면 뚝뚝 끊겨 기계처럼 들림).
+     한 번에 너무 길게 읽히면 일부 브라우저가 중간에 멈추므로 80자 안팎으로 묶고, 아주 긴 문장은 가운데 쉼표에서 나눈다 */
+  function chunks(txt) {
+    var out = [], cur = '';
+    function add(x) { if (cur && cur.length + x.length + 1 > 80) { out.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; }
+    guide.split(String(txt == null ? '' : txt)).forEach(function (x) {
+      x = say(x); if (!x) return;
+      if (x.length > 90) { var mid = x.length / 2, best = -1; x.replace(/, /g, function (m, at) { if (best < 0 || Math.abs(at - mid) < Math.abs(best - mid)) best = at; return m; });
+        if (best > 20 && best < x.length - 20) { add(x.slice(0, best + 1)); add(x.slice(best + 2)); return; } }
+      add(x);
+    });
+    if (cur) out.push(cur);
+    return out;
+  }
+  /* 목소리 이름으로 짐작한 자연스러움(높을수록 사람 목소리에 가깝다). 엣지의 Natural, 애플의 프리미엄·향상된 음질이 가장 자연스럽다 */
+  function vscore(v) {
+    var n = ((v.name || '') + ' ' + (v.voiceURI || '')).toLowerCase(), s = 20;
+    if (/natural|neural/.test(n)) s = 100;
+    else if (/premium|프리미엄/.test(n)) s = 95;
+    else if (/enhanced|향상|고품질/.test(n)) s = 85;
+    else if (/siri/.test(n)) s = 85;
+    else if (/google/.test(n)) s = 60;
+    else if (/samsung|smt|삼성/.test(n)) s = 50;
+    else if (/yuna|유나|sora|minsu|jian|suhyun|narae/.test(n)) s = 35;
+    if (/eloquence|eddy|\bflo\b|grandma|grandpa|\breed\b|rocko|sandy|shelley|bubbles|jester|superstar|trinoids|whisper|wobble|zarvox|bad news/.test(n)) s = 0;
+    else if (/heami|해미/.test(n) && s < 100) s = 10;
+    if (/compact/.test(n)) s -= 5;
+    return s;
+  }
+  /* 3: 사람 같은 목소리, 2: 자연스러운 편, 1: 보통(이름으로 알 수 없음), 0: 기계음에 가까움 */
+  function vgrade(v) { var s = v ? vscore(v) : 0; return s >= 80 ? 3 : s >= 45 ? 2 : s >= 20 ? 1 : 0; }
+  function utter(x, v) { var u = new SpeechSynthesisUtterance(x); u.lang = 'ko-KR'; try { if (v) u.voice = v; } catch (e) { } u.rate = state.prefs.rate || 1; u.pitch = 1; return u; }
+  /* 선생님 목소리 파일: audio/<f>.mp3. 있으면 그 파일을 틀고, 없으면 기기 음성으로 읽는다. f(파일 이름)는 guide.units()가 정한다 */
+  var voice = {
+    st: {}, urls: {}, pend: {}, order: [], any: false,
+    path: function (f) { return 'audio/' + f + '.mp3'; },
+    load: function (f) {
+      if (GEO.env.artifact || !window.fetch) { voice.st[f] = 'miss'; return Promise.resolve(null); }
+      return fetch(voice.path(f)).then(function (r) { if (!r.ok || /text\/html/i.test(r.headers.get('content-type') || '')) throw 0; voice.st[f] = 'ok'; voice.any = true; return r; })
+        .catch(function () { voice.st[f] = 'miss'; return null; });
+    },
+    get: function (f) {
+      if (voice.urls[f]) return Promise.resolve(voice.urls[f]);
+      if (voice.st[f] === 'miss') return Promise.resolve(null);
+      if (!voice.pend[f]) voice.pend[f] = voice.load(f).then(function (r) { return r ? r.blob() : null; }).then(function (b) {
+        delete voice.pend[f];
+        if (!b || !b.size) { voice.st[f] = 'miss'; return null; }
+        voice.urls[f] = URL.createObjectURL(b); voice.order.push(f); voice.trim(); return voice.urls[f];
+      }, function () { delete voice.pend[f]; voice.st[f] = 'miss'; return null; });
+      return voice.pend[f];
+    },
+    /* 메모리를 아끼려고 최근 파일 12개만 붙잡아 둔다(다시 필요하면 기기에 저장된 파일에서 금방 읽는다) */
+    trim: function () { var keep = 12; while (voice.order.length > keep) { var old = voice.order.shift(); if (old === guide.cur) { voice.order.push(old); keep++; continue; } try { URL.revokeObjectURL(voice.urls[old]); } catch (e) { } delete voice.urls[old]; } },
+    /* 선생님용 확인: 파일이 올라가 있는지만 본다(내려받지 않음) */
+    head: function (f) {
+      if (GEO.env.artifact || !window.fetch) return Promise.resolve(false);
+      return fetch(voice.path(f), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        if (r.status === 404) return false;
+        if (r.ok) return !/text\/html/i.test(r.headers.get('content-type') || '');
+        return voice.load(f).then(function (x) { return !!x; });
+      }).catch(function () { return false; });
+    },
+    /* 답사 전에: 목소리 파일을 모두 받아 둔다(서비스 워커가 기기에 저장). prog(끝난 수, 전체, 찾은 수) */
+    scan: function (prog) {
+      var list = guide.units(), i = 0, run = 0, found = 0, bytes = 0, fin = false;
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { }); } catch (e) { }
+      return new Promise(function (done) {
+        function next() {
+          if (i >= list.length) { if (!run && !fin) { fin = true; done({ total: list.length, found: found, bytes: bytes }); } return; }
+          var u = list[i++]; run++;
+          voice.load(u.f).then(function (r) { return r ? r.arrayBuffer().then(function (b) { found++; bytes += b.byteLength; }) : null; })
+            .catch(function () { }).then(function () { run--; if (prog) prog(i - run, list.length, found); next(); });
+        }
+        for (var k = 0; k < 4; k++) next();
+      });
+    }
+  };
+  /* 아이폰은 사용자가 누른 순간에 한 번 소리를 내 둬야 뒤이어 파일을 틀 수 있어, 아주 짧은 무음을 만든다 */
+  var SILENT = null;
+  function silent() {
+    if (SILENT) return SILENT;
+    var n = 400, b = new ArrayBuffer(44 + n), v = new DataView(b), w = function (o, s) { for (var k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    for (var k = 0; k < n; k++) v.setUint8(44 + k, 128);
+    return (SILENT = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+  }
   var guide = {
-    ok: !!(synth && window.SpeechSynthesisUtterance), q: [], i: -1, site: null, mode: 'std', playing: false, paused: false, onchange: null, voice: null,
-    pickVoice: function () { try { var vs = synth.getVoices().filter(function (v) { return /^ko/i.test(v.lang); }); guide.voice = vs.filter(function (v) { return /Google|Yuna|Sora|Heami|SunHi|InJoon/i.test(v.name); })[0] || vs[0] || null; } catch (e) { guide.voice = null; } },
+    ok: !!(synth && window.SpeechSynthesisUtterance), q: [], i: -1, site: null, mode: 'std', playing: false, paused: false, onchange: null, onprogress: null, voice: null,
+    audio: null, fileAt: -1, cur: null, played: false, unlocked: false, offline: false, onvoices: null,
+    /* 이 기기의 한국어 목소리를 자연스러운 순서로 */
+    voices: function () {
+      var vs = [];
+      try { vs = guide.ok ? synth.getVoices().filter(function (v) { return /^ko/i.test(v.lang || '') || /korean|한국/i.test(v.name || ''); }) : []; } catch (e) { }
+      return vs.map(function (v, k) { return { v: v, s: vscore(v), k: k }; }).sort(function (a, b) { return b.s - a.s || a.k - b.k; }).map(function (o) { return o.v; });
+    },
+    score: vscore, grade: vgrade,
+    /* 인터넷으로 읽는 목소리(엣지 Natural, 크롬 Google)를 지금 쓸 수 있는지 */
+    netOk: function () { return !guide.offline && navigator.onLine !== false; },
+    /* 고른 목소리(설정의 voice) → 없으면 가장 자연스러운 목소리. 인터넷이 없으면 기기 안의 목소리만 */
+    pickVoice: function () {
+      try {
+        var vs = guide.voices(), net = guide.netOk(), use = function (v) { return net || v.localService !== false; }, want = state.prefs.voice;
+        guide.voice = (want && vs.filter(function (v) { return v.voiceURI === want && use(v); })[0]) || vs.filter(use)[0] || null;
+      } catch (e) { guide.voice = null; }
+      return guide.voice;
+    },
+    goLocal: function () { guide.offline = true; return guide.pickVoice(); },
+    /* 한 부분을 읽은 뒤 쉬는 시간(ms). 제목 뒤, 낱말 사이, 꼭지가 바뀔 때 사람이 숨 쉬듯 잠깐 쉰다 */
+    gapAfter: function (k) { var a = guide.q[k], b = guide.q[k + 1]; if (!a || !b) return 0; var g = a.p || 0; if (a.seg !== b.seg || a.f !== b.f) g = Math.max(g, 700); return Math.round(g / (state.prefs.rate || 1)); },
+    /* 해설 대기열과 따로 한 번만 읽기(AR 설명, 목소리 들어 보기). v를 주면 그 목소리로 */
+    once: function (txt, v) {
+      if (!guide.ok) { toast('이 기기(브라우저)는 음성 읽기를 지원하지 않아요.'); return false; }
+      if (guide.playing) guide.stop();
+      var parts = chunks(txt), k = 0, my = guide.token = Math.random();
+      v = v || guide.voice || guide.pickVoice();
+      function next() {
+        if (guide.token !== my || k >= parts.length) return;
+        var u = utter(parts[k], v);
+        u.onend = function () { if (guide.token === my) { k++; next(); } };
+        u.onerror = function (e) { if (guide.token !== my || e.error === 'interrupted' || e.error === 'canceled') return; if (v && v.localService === false && guide.netOk()) v = guide.goLocal(); else k++; next(); };
+        guide.u = u; try { synth.speak(u); } catch (e) { }
+      }
+      try { synth.cancel(); } catch (e) { }
+      next(); return true;
+    },
     /* 문장 단위로 나눈다. 4.25미터처럼 숫자 사이의 점에서는 끊지 않는다 */
-    split: function (txt) { return txt.match(/(?:[^.!?]|\.(?=\d))+[.!?]+[”’"')\]]*\s*/g) || [txt]; },
-    build: function (s, mode) { var q = [], split = guide.split;
-      if (mode === 'exp') split(s.quick).forEach(function (x) { q.push({ seg: -1, t: '30초 요약', x: x.trim() }); });
+    split: function (txt) { return txt.match(/(?:[^.!?]|\.(?=\d))+(?:[.!?]+[”’"')\]]*\s*|$)/g) || [txt]; },
+    /* 명소 해설 대기열. f는 그 부분의 목소리 파일 이름: 명소id-0 첫 인사, -w 먼저 알아두기, -1·-2… 해설, -s 30초 요약 */
+    build: function (s, mode, opt) { var q = [], id = s.id, words = opt && opt.words != null ? opt.words : state.prefs.words !== false;
+      /* p: 그 부분을 읽고 쉬는 시간(ms) */
+      if (mode === 'exp') chunks(s.quick).forEach(function (x) { q.push({ seg: -1, t: '30초 요약', x: x, f: id + '-s' }); });
       else {
-        q.push({ seg: -1, t: s.name, x: s.name + '. ' + s.tag + '.' });
+        q.push({ seg: -1, t: s.name, x: say(s.name + '. ' + s.tag + '.'), f: id + '-0', skip: true, p: 600 });
         /* 처음 듣는 사람을 위해, 해설에 나오는 낱말의 뜻을 먼저 읽어 준다(설정에서 끌 수 있음) */
-        if (state.prefs.words !== false && s.words && s.words.length) { q.push({ seg: -1, t: '먼저 알아두기', x: '먼저 알아 둘 낱말입니다.' }); s.words.forEach(function (w) { q.push({ seg: -1, t: '먼저 알아두기', x: w[0] + '. ' + w[1] + '.' }); }); }
-        s.narr.forEach(function (n, k) { q.push({ seg: k, t: n.t, x: n.t + '.' }); split(n.x).forEach(function (x) { q.push({ seg: k, t: n.t, x: x.trim() }); }); });
+        if (words && s.words && s.words.length) { q.push({ seg: -1, t: '먼저 알아두기', x: '먼저 알아 둘 낱말입니다.', f: id + '-w', p: 300 }); s.words.forEach(function (w) { q.push({ seg: -1, t: '먼저 알아두기', x: say(w[0] + '. ' + w[1] + '.'), f: id + '-w', p: 350 }); }); }
+        s.narr.forEach(function (n, k) { var f = id + '-' + (k + 1); q.push({ seg: k, t: n.t, x: say(n.t + '.'), f: f, p: 350 }); chunks(n.x).forEach(function (x) { q.push({ seg: k, t: n.t, x: x, f: f }); }); });
       }
       return q; },
-    /* 명소가 아닌 것(개념 카드 등)을 읽어 줄 때: meta = { id, name, href }, q = [{ seg, t, x }] */
+    /* 개념 카드 읽기: 카드 한 장이 목소리 파일 하나(concept-카드id) */
+    concept: function (c, seg) {
+      var f = 'concept-' + c.id, q = [{ seg: seg, t: c.t, x: say((c.lv === 'base' ? '기초 ' + c.n + '단계. ' : '') + c.t + '.'), f: f, p: 450 }];
+      c.easy.forEach(function (para) { var cs = chunks(para); cs.forEach(function (x, j) { q.push({ seg: seg, t: c.t, x: x, f: f, p: j === cs.length - 1 ? 450 : 0 }); }); });
+      q.push({ seg: seg, t: c.t, x: '한 줄 정리.', f: f, p: 250 }); q.push({ seg: seg, t: c.t, x: say(c.tip), f: f }); return q; },
+    /* 녹음 대본: 목소리 파일 하나마다 { f, group, label, opt(없어도 되는 파일), text } */
+    units: function () {
+      var out = [], idx = {};
+      function take(q, group, label, opt) { q.forEach(function (it) { var u = idx[it.f]; if (!u) { u = idx[it.f] = { f: it.f, group: group, label: label(it), opt: !!(opt || it.skip), x: [] }; out.push(u); } u.x.push(it.x); }); }
+      GEO.sites.forEach(function (s) { var g = s.no + '. ' + s.name;
+        take(guide.build(s, 'std', { words: true }), g, function (it) { return it.skip ? '첫 인사' : it.seg < 0 ? '먼저 알아두기' : '해설 ' + (it.seg + 1) + '. ' + it.t; });
+        take(guide.build(s, 'exp'), g, function () { return '30초 요약 (핵심만 듣기)'; }, true); });
+      GEO.concepts.filter(function (c) { return c.lv === 'base'; }).sort(function (a, b) { return a.n - b.n; }).forEach(function (c) { take(guide.concept(c, 0), '기초 단계 (학습 탭)', function () { return c.n + '단계. ' + c.t; }); });
+      GEO.concepts.filter(function (c) { return c.lv !== 'base'; }).forEach(function (c) { take(guide.concept(c, 0), '더 알아보기 카드', function () { return c.t; }, true); });
+      out.forEach(function (u) { u.text = u.x.join(' '); delete u.x; });
+      return out; },
+    unitEnd: function (i) { var f = guide.q[i] && guide.q[i].f, k = i + 1; while (f && k < guide.q.length && guide.q[k].f === f) k++; return k; },
+    unlock: function () {
+      /* 아이폰은 누른 순간에 음성 읽기도 한 번 깨워 둬야, 소리 파일 다음에 이어지는 기기 음성이 막히지 않는다 */
+      if (GEO.env.ios && guide.ok && !guide.ttsOn) { guide.ttsOn = true; try { var z = utter(' ', null); z.volume = 0; synth.speak(z); } catch (e) { } }
+      try { var a = guide.audio || (guide.audio = new Audio()); if (guide.unlocked) return; guide.unlocked = true; a.src = silent(); var p = a.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { } },
+    /* 명소가 아닌 것(개념 카드 등)을 읽어 줄 때: meta = { id, name, href }, q = [{ seg, t, x, f }] */
     playList: function (meta, q) {
-      if (!guide.ok) { toast('이 기기(브라우저)는 음성 읽기를 지원하지 않아요. 글로 읽어 주세요.'); return; }
-      guide.stop(true); guide.site = meta; guide.mode = 'list'; guide.q = q; guide.i = 0; guide.playing = true; guide.paused = false; guide.speak();
+      guide.stop(true); guide.unlock(); guide.site = meta; guide.mode = 'list'; guide.q = q; guide.i = 0; guide.playing = true; guide.paused = false; guide.played = false; guide.speak();
     },
     play: function (s, mode, fromSeg) {
-      if (!guide.ok) { toast('이 기기(브라우저)는 음성 읽기를 지원하지 않아요. 글로 읽어 주세요.'); return; }
-      guide.stop(true); guide.site = s; guide.mode = mode || state.prefs.mode || 'std'; guide.q = guide.build(s, guide.mode); guide.i = 0;
+      guide.stop(true); guide.unlock(); guide.site = s; guide.mode = mode || state.prefs.mode || 'std'; guide.q = guide.build(s, guide.mode); guide.i = 0;
       if (fromSeg != null) { for (var k = 0; k < guide.q.length; k++) if (guide.q[k].seg === fromSeg) { guide.i = k; break; } }
-      guide.playing = true; guide.paused = false; guide.speak();
+      guide.playing = true; guide.paused = false; guide.played = false; guide.speak();
     },
     speak: function () {
       if (guide.i < 0 || guide.i >= guide.q.length) { guide.finish(); return; }
-      if (!guide.voice) guide.pickVoice();
-      var u = new SpeechSynthesisUtterance(guide.q[guide.i].x); u.lang = 'ko-KR'; if (guide.voice) u.voice = guide.voice; u.rate = state.prefs.rate || 1;
+      var it = guide.q[guide.i], first = !(guide.i > 0 && guide.q[guide.i - 1].f === it.f);
+      if (it.f && first && voice.st[it.f] !== 'miss') { guide.file(it, false); return; }
+      /* 다음 부분이 선생님 목소리면, 첫 인사(이름 읽기)만 기기 음성으로 끼워 넣지 않는다 */
+      if (it.skip && first) { var nx = guide.q[guide.unitEnd(guide.i)]; if (nx && voice.st[nx.f] === 'ok') { guide.i = guide.unitEnd(guide.i); guide.speak(); return; } }
+      if (guide.audio) { try { guide.audio.pause(); } catch (e) { } } guide.fileAt = -1; guide.cur = null;
+      if (!guide.ok) { guide.i = guide.unitEnd(guide.i); guide.speak(); return; }
+      if (!guide.voice || (guide.voice.localService === false && !guide.netOk())) guide.pickVoice();
+      var v = guide.voice, u = utter(it.x, v), started = false;
       var my = guide.token = Math.random();
-      u.onend = function () { if (guide.token !== my || !guide.playing || guide.paused) return; guide.i++; guide.speak(); };
-      u.onerror = function (e) { if (guide.token !== my) return; if (e.error === 'interrupted' || e.error === 'canceled') return; guide.i++; if (guide.playing) guide.speak(); };
+      clearTimeout(guide.wait); clearTimeout(guide.dog);
+      u.onstart = u.onboundary = function () { started = true; };
+      u.onend = function () {
+        if (guide.token !== my) return; clearTimeout(guide.dog);
+        if (!guide.playing || guide.paused) return;
+        guide.played = true; var g = guide.gapAfter(guide.i); guide.i++;
+        if (g > 0) guide.wait = setTimeout(function () { if (guide.token === my && guide.playing && !guide.paused) guide.speak(); }, g); else guide.speak();
+      };
+      u.onerror = function (e) {
+        if (guide.token !== my) return; clearTimeout(guide.dog);
+        if (e.error === 'interrupted' || e.error === 'canceled') return;
+        /* 인터넷으로 읽는 목소리가 끊기면(현장에서 데이터가 약할 때) 기기 안의 목소리로 바꿔 같은 부분을 다시 읽는다 */
+        if (v && v.localService === false && guide.netOk()) { guide.goLocal(); if (guide.playing && !guide.paused) guide.speak(); return; }
+        guide.i++; if (guide.playing) guide.speak();
+      };
+      /* 인터넷 목소리가 읽기를 시작하지 못하고 멈춰 있으면 같은 방법으로 바꾼다.
+         6초 뒤에도 소리가 나지 않으면 바로, 소리가 나는지 알 수 없는 브라우저는 그 부분을 넉넉히 읽을 시간이 지나도 끝나지 않을 때 */
+      if (v && v.localService === false) {
+        var stuck = function () { return guide.token === my && !started && guide.playing && !guide.paused; }, swap = function () { guide.goLocal(); guide.speak(); };
+        guide.dog = setTimeout(function () {
+          if (!stuck()) return;
+          if (!synth.speaking) { swap(); return; }
+          guide.dog = setTimeout(function () { if (stuck()) swap(); }, Math.round((4000 + it.x.length * 300) / (state.prefs.rate || 1)));
+        }, 6000);
+      }
       guide.u = u; try { synth.cancel(); synth.speak(u); } catch (e) { guide.finish(); }
       guide.emit();
     },
-    pause: function () { guide.paused = true; guide.token = null; try { synth.cancel(); } catch (e) { } guide.emit(); },
-    resume: function () { if (!guide.site) return; guide.paused = false; guide.playing = true; guide.speak(); },
+    /* 선생님 목소리 파일 한 부분을 튼다. cont: 멈췄던 자리에서 이어 듣기 */
+    file: function (it, cont) {
+      var my = guide.token = Math.random(), at = guide.i;
+      try { if (synth) synth.cancel(); } catch (e) { }
+      if (!cont) { guide.fileAt = -1; if (guide.audio && guide.cur !== it.f) { try { guide.audio.pause(); } catch (e) { } } }
+      voice.get(it.f).then(function (url) {
+        if (guide.token !== my) return;
+        if (!url) {
+          var nx = guide.q[guide.unitEnd(at)];
+          return (it.skip && nx && nx.f ? voice.get(nx.f) : Promise.resolve(null)).then(function () { if (guide.token === my) guide.speak(); });
+        }
+        var a = guide.audio || (guide.audio = new Audio());
+        guide.cur = it.f; guide.fileAt = at;
+        a.onended = function () { if (guide.token !== my) return; guide.fileAt = -1; guide.cur = null; guide.played = true; guide.i = guide.unitEnd(at); guide.speak(); };
+        a.onerror = function () { if (guide.token !== my) return; voice.st[it.f] = 'miss'; guide.fileAt = -1; guide.cur = null; guide.speak(); };
+        a.ontimeupdate = function () { if (guide.token === my && guide.onprogress && a.duration) guide.onprogress(at, guide.unitEnd(at), a.currentTime / a.duration); };
+        if (a.src !== url) a.src = url; else if (!cont) a.currentTime = 0;
+        a.defaultPlaybackRate = a.playbackRate = state.prefs.rate || 1;
+        var p = a.play();
+        if (p && p.catch) p.catch(function (e) {
+          if (guide.token !== my) return;
+          if (e && e.name === 'NotAllowedError') { guide.paused = true; guide.token = null; guide.emit(); toast('재생 버튼을 한 번 더 눌러 주세요.'); }
+          else if (!e || e.name !== 'AbortError') { voice.st[it.f] = 'miss'; guide.fileAt = -1; guide.cur = null; guide.speak(); }
+        });
+        guide.emit();
+        var n2 = guide.q[guide.unitEnd(at)]; if (n2 && n2.f && n2.f !== it.f) voice.get(n2.f);
+      });
+    },
+    pause: function () { guide.paused = true; guide.token = null; clearTimeout(guide.wait); clearTimeout(guide.dog); try { synth.cancel(); } catch (e) { } if (guide.audio) { try { guide.audio.pause(); } catch (e) { } } guide.emit(); },
+    resume: function () { if (!guide.site) return; guide.paused = false; guide.playing = true; var it = guide.q[guide.i];
+      if (it && guide.fileAt === guide.i && guide.audio && guide.audio.currentTime > 0 && !guide.audio.ended) guide.file(it, true); else guide.speak(); },
     toggle: function () { if (!guide.playing) return; if (guide.paused) guide.resume(); else guide.pause(); },
     jump: function (d) { if (!guide.playing) return; var cur = guide.q[guide.i] ? guide.q[guide.i].seg : -1, k = guide.i;
       if (d > 0) { while (k < guide.q.length && guide.q[k].seg === cur) k++; } else { while (k > 0 && guide.q[k].seg === cur) k--; var c2 = guide.q[k].seg; while (k > 0 && guide.q[k - 1].seg === c2) k--; }
       guide.i = k; guide.paused = false; guide.speak(); },
-    finish: function () { guide.playing = false; guide.paused = false; guide.i = -1; guide.token = null; guide.emit(); },
-    stop: function (quiet) { guide.token = null; try { if (synth) synth.cancel(); } catch (e) { } guide.playing = false; guide.paused = false; guide.i = -1; if (!quiet) { guide.site = null; guide.emit(); } },
+    finish: function () { var none = guide.playing && !guide.played && !guide.ok; guide.playing = false; guide.paused = false; guide.i = -1; guide.token = null; guide.fileAt = -1; guide.cur = null; guide.emit();
+      if (none) toast('이 기기(브라우저)는 음성 읽기를 지원하지 않아요. 글로 읽어 주세요.'); },
+    stop: function (quiet) { guide.token = null; clearTimeout(guide.wait); clearTimeout(guide.dog); try { if (synth) synth.cancel(); } catch (e) { } if (guide.audio) { try { guide.audio.pause(); } catch (e) { } } guide.fileAt = -1; guide.cur = null; guide.playing = false; guide.paused = false; guide.i = -1; if (!quiet) { guide.site = null; guide.emit(); } },
     emit: function () { if (guide.onchange) guide.onchange(guide); }
   };
-  if (guide.ok) { try { guide.pickVoice(); synth.onvoiceschanged = guide.pickVoice; } catch (e) { } }
+  if (guide.ok) {
+    /* 목소리 목록은 늦게 도착하기도 한다. 도착하면 다시 고르고 화면(오디오 가이드의 목소리 고르기)에 알린다 */
+    var vchg = function () { guide.pickVoice(); if (guide.onvoices) { try { guide.onvoices(); } catch (e) { } } };
+    try { guide.pickVoice(); if (synth.addEventListener) synth.addEventListener('voiceschanged', vchg); else synth.onvoiceschanged = vchg; } catch (e) { }
+    window.addEventListener('online', function () { guide.offline = false; guide.pickVoice(); });
+    window.addEventListener('offline', function () { guide.pickVoice(); });
+  }
   window.addEventListener('pagehide', function () { try { if (synth) synth.cancel(); } catch (e) { } });
+
+  /* ---------- 호스팅 배지 ---------- */
+  /* 무료 호스팅(Netlify)은 화면 오른쪽 아래에 배지를 붙입니다. 배지는 그대로 두고, 접힌 배지의 높이만큼
+     아래쪽 메뉴와 버튼을 올립니다(CSS 변수 --host-b). 배지를 눌러 펼친 큰 창은 잠깐이므로 계산에서 뺍니다. */
+  var hostB = -1, hostF = null;
+  function hostBadge() {
+    var f = document.getElementById('nl-badge-frame'), h = 0, vh = window.innerHeight;
+    if (f !== hostF) { hostF = f; if (f && window.ResizeObserver) new ResizeObserver(hostBadge).observe(f); }
+    if (f) {
+      var r = f.getBoundingClientRect();
+      if (r.height > 120) return;
+      if (r.width > 0 && r.height > 0 && r.bottom >= vh - 8) h = Math.min(120, Math.ceil(vh - r.top));
+    }
+    if (h !== hostB) { hostB = h; document.documentElement.style.setProperty('--host-b', h + 'px'); }
+  }
+  hostBadge();
+  if (window.MutationObserver) new MutationObserver(hostBadge).observe(document.body, { childList: true });
+  window.addEventListener('resize', hostBadge);
+
+  /* ---------- 글자를 골라 구글 AI 모드로 묻기 (v10) ---------- */
+  /* 안드로이드 크롬이 띄우는 '탭하여 검색' 막대는 웹페이지가 바꿀 수 없습니다. 그래서 앱 화면이나 시트에서 글자를 고르면
+     앱이 직접 'AI 모드로 묻기' 단추를 띄웁니다. google.com/search?udm=50 은 구글 검색을 AI 모드로 바로 여는 주소인데,
+     구글이 공식 문서로 밝힌 주소가 아니라서 나중에 바뀔 수 있습니다. 단추는 크롬 막대(높이 약 70px)를 피해 아래 메뉴보다 조금 높게 둡니다. */
+  var askBar = null, askT = 0, askHold = 0;
+  function askText() {
+    var sel = window.getSelection ? window.getSelection() : null; if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+    var n = sel.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
+    if (!el || !el.closest || !el.closest('#main, .sheet') || el.closest('input, textarea, select, [contenteditable="true"], .askai')) return '';
+    return String(sel).replace(/\s+/g, ' ').trim();
+  }
+  function askHide() { if (askBar) askBar.hidden = true; }
+  function askShow() {
+    var t = askText();
+    if (!t || t.length > 500) { if (Date.now() > askHold) askHide(); return; }
+    if (!askBar) {
+      askBar = document.createElement('div'); askBar.className = 'askai'; askBar.setAttribute('role', 'region'); askBar.setAttribute('aria-label', '고른 글자로 검색하기');
+      /* 데스크톱: 단추를 눌러도 고른 글자가 풀리지 않게. 휴대폰: 누르는 사이 고른 글자가 풀려도 바로 닫지 않게. */
+      askBar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      askBar.addEventListener('pointerdown', function () { askHold = Date.now() + 1500; });
+      askBar.addEventListener('click', function (e) {
+        if (e.target.closest('button')) { askHide(); try { window.getSelection().removeAllRanges(); } catch (er) { } }
+        else if (e.target.closest('a')) setTimeout(askHide, 300);
+      });
+      document.body.appendChild(askBar);
+    }
+    askBar.innerHTML = '<span class="q">“' + esc(t.length > 40 ? t.slice(0, 40) + '…' : t) + '”</span><a class="go" href="https://www.google.com/search?udm=50&amp;q=' + encodeURIComponent(t) + '" target="_blank" rel="noopener">✦ 구글 AI 모드로 묻기</a><button type="button" class="x" aria-label="닫기">' + ic('x') + '</button>';
+    askBar.hidden = false;
+  }
+  if (!GEO.env.artifact) document.addEventListener('selectionchange', function () { clearTimeout(askT); askT = setTimeout(askShow, 260); });
 
   var CAT = { fossil: '화석', sed: '퇴적', volcano: '화산', land: '지형' };
   var CATCOL = { fossil: '#c2570c', sed: '#8a6a12', volcano: '#b02a63', land: '#136f84' };
 
   GEO.app = { $: $, $$: $$, esc: esc, ic: ic, state: state, save: save, applyPrefs: applyPrefs, toast: toast, sheet: sheet, closeSheet: closeSheet, dist: dist, bearing: bearing, fmtDist: fmtDist, site: site, stamp: stamp, stampCount: stampCount, quizPerfect: quizPerfect, CAT: CAT, CATCOL: CATCOL, KEY: KEY };
-  GEO.geo = geo; GEO.guide = guide;
+  GEO.geo = geo; GEO.guide = guide; GEO.voice = voice; GEO.say = say;
   applyPrefs();
 })();
