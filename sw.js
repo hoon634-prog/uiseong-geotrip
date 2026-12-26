@@ -1,6 +1,6 @@
 /* 의성 지오트립 — 오프라인 캐시. 파일을 고친 뒤에는 VER 숫자를 올리면 모든 기기가 새 파일을 받습니다. */
-var VER = 'geotrip-v10';
-/* 선생님 목소리 파일(audio/*.mp3) 보관함. 앱을 고쳐도 지우지 않습니다. 같은 이름의 소리 파일을 새로 바꿨을 때만 숫자를 올리세요. */
+var VER = 'geotrip-v11';
+/* 해설 음성 파일(audio/*.mp3) 보관함. 앱을 고쳐도 지우지 않습니다. 같은 이름의 소리 파일을 새로 바꿨을 때만 숫자를 올리세요. */
 var VOICE = 'geotrip-voice-1';
 var CORE = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png',
