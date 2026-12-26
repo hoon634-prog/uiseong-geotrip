@@ -219,23 +219,23 @@
   };
 
   /* ---------- 오디오 가이드 ---------- */
-  /* 선생님 목소리 파일 미리 받기(답사 전에 와이파이에서) */
+  /* 해설 음성 파일 미리 받기(답사 전에 와이파이에서) */
   var VSC = { busy: false, a: 0, b: 0, res: null };
   function voiceCard() {
     if (GEO.env.artifact) return '';
     var r = VSC.res, mb = r ? Math.max(0.1, Math.round(r.bytes / 104857.6) / 10) : 0;
-    return '<div class="card"><div class="row" style="gap:8px"><span class="ic-round">' + ic('sound') + '</span><b class="grow">선생님 목소리 해설</b></div>' +
+    return '<div class="card"><div class="row" style="gap:8px"><span class="ic-round">' + ic('sound') + '</span><b class="grow">해설 음성 파일</b></div>' +
       (VSC.busy ? '<p class="small" id="vsc-msg">받는 중… ' + VSC.a + ' / ' + VSC.b + '</p>'
-        : r ? (r.found ? '<p class="small">선생님 목소리 파일 <b>' + r.found + '개</b>(약 ' + mb + 'MB)를 이 기기에 받아 두었어요. 현장에서 인터넷이 없어도 선생님 목소리로 들을 수 있어요. 파일이 없는 부분은 기기 음성이 읽습니다.</p>' : '<p class="small">아직 올라온 선생님 목소리 파일이 없어요. 지금은 기기 음성으로 읽어 줍니다.</p>')
-        : '<p class="small muted">선생님이 녹음해 올린 해설 파일이 있으면 그 목소리로 들려줍니다. 답사 전에 와이파이에서 ‘미리 받기’를 누르면 현장에서 인터넷 없이도 들을 수 있어요.</p>') +
+        : r ? (r.found ? '<p class="small">해설 음성 파일 <b>' + r.found + '개</b>(약 ' + mb + 'MB)를 이 기기에 받아 두었어요. 현장에서 인터넷이 없어도 같은 목소리로 들을 수 있어요. 파일이 없는 부분은 기기 음성이 읽습니다.</p>' : '<p class="small">아직 올라온 해설 음성 파일이 없어요. 지금은 기기 음성으로 읽어 줍니다.</p>')
+        : '<p class="small muted">해설 음성 파일이 올라와 있으면 그 목소리로 들려줍니다. 답사 전에 와이파이에서 ‘미리 받기’를 누르면 현장에서 인터넷 없이도 들을 수 있어요.</p>') +
       (GEO.voice.any && GEO.voiceNote ? '<p class="small muted">' + esc(GEO.voiceNote) + '</p>' : '') +
-      '<button class="btn block" data-act="voice-scan"' + (VSC.busy ? ' disabled' : '') + '>' + ic('check') + (VSC.busy ? '받는 중…' : r ? '다시 받기' : '선생님 목소리 미리 받기') + '</button></div>';
+      '<button class="btn block" data-act="voice-scan"' + (VSC.busy ? ' disabled' : '') + '>' + ic('check') + (VSC.busy ? '받는 중…' : r ? '다시 받기' : '해설 음성 미리 받기') + '</button></div>';
   }
   V.acts['voice-scan'] = function () {
     if (VSC.busy) return; VSC.busy = true; VSC.a = 0; VSC.b = guide.units().length; V.render(true);
     GEO.voice.scan(function (a, b) { VSC.a = a; VSC.b = b; var el = $('#vsc-msg'); if (el) el.textContent = '받는 중… ' + a + ' / ' + b; }).then(function (r) {
       VSC.busy = false; VSC.res = r; if (location.hash === '#audio') V.render(true);
-      A.toast(r.found ? '선생님 목소리 파일 ' + r.found + '개를 받아 두었어요.' : '아직 올라온 선생님 목소리 파일이 없어요.');
+      A.toast(r.found ? '해설 음성 파일 ' + r.found + '개를 받아 두었어요.' : '아직 올라온 해설 음성 파일이 없어요.');
     });
   };
   /* 목소리 고르기: 이 기기의 한국어 목소리를 자연스러운 순서로 보여 주고 들어 볼 수 있게 한다 */
@@ -244,7 +244,7 @@
     '<p><b>아이폰·아이패드</b>: 설정 → 손쉬운 사용 → 말하기 콘텐츠 → 음성 → 한국어로 들어가, ‘유나’처럼 이름 옆에 <b>고품질·향상된 음질·프리미엄</b>이 붙은 목소리를 내려받으세요(와이파이에서, 100MB가 넘을 수 있어요). 그다음 이 앱을 다시 열고 위의 ‘목소리’에서 고릅니다.</p>' +
     '<p><b>안드로이드(갤럭시 등)</b>: 설정 앱 맨 위 검색에서 <b>글자 읽어주기</b>(또는 ‘텍스트 음성 변환’)를 찾아 엽니다 → 기본 엔진을 <b>Google</b> 또는 <b>삼성 TTS</b>로 고르고 → 옆의 톱니바퀴 → <b>음성 데이터 설치</b> → 한국어(대한민국)에서 마음에 드는 목소리를 내려받아 고릅니다. 안드로이드에서는 여기서 고른 목소리로 읽어요. 절전 모드에서는 ‘음성 데이터 설치’가 안 보일 수 있어요.</p>' +
     '<p><b>컴퓨터</b>: 마이크로소프트 <b>엣지(Edge)</b>로 열면 SunHi, InJoon 같은 <b>Natural</b> 목소리를 고를 수 있어요. 가장 사람 같지만 인터넷이 필요합니다. 크롬에서는 ‘Google 한국의’가 가장 낫습니다.</p>' +
-    '<p class="muted">인터넷으로 읽는 목소리는 현장에서 데이터가 끊기면 이 기기 안의 목소리로 저절로 바뀌어 이어 읽습니다. 선생님이 목소리 파일을 올려 두었다면 그 파일이 먼저 나와요.</p></div>';
+    '<p class="muted">인터넷으로 읽는 목소리는 현장에서 데이터가 끊기면 이 기기 안의 목소리로 저절로 바뀌어 이어 읽습니다. 해설 음성 파일이 올라와 있으면 그 파일이 먼저 나와요.</p></div>';
   function vname(v) { return ((v.name || '').replace(/^Microsoft\s+/i, '').replace(/\s+Online\b/i, '').replace(/\s*[-–]\s*(Korean|한국어).*$/i, '').replace(/\s*\((Korean|한국어).*$/i, '').trim()) || v.name || '이름 없는 목소리'; }
   function vlabel(v) { var t = [], g = guide.grade(v); if (VG[g]) t.push(VG[g]); if (v.localService === false) t.push('인터넷 필요'); return vname(v) + (t.length ? ' · ' + t.join(' · ') : ''); }
   function voicePick() {
@@ -271,8 +271,8 @@
   V.views.audio = function () {
     var m = S.prefs.mode || 'std';
     return { title: '오디오 가이드', back: true, html:
-      (guide.ok ? '' : '<div class="banner warn">' + ic('info') + '<span>이 브라우저는 기기 음성 읽기를 지원하지 않아요. 선생님 목소리 파일이 있는 부분만 소리로 나오고, 나머지는 각 명소의 해설을 글로 읽어 주세요.</span></div>') +
-      '<div class="card"><h2 class="h2">해설 길이 고르기</h2><div class="seg" role="group"><button data-act="pref" data-k="mode" data-v="std" aria-pressed="' + (m === 'std') + '">표준 해설 (명소당 2~3분)</button><button data-act="pref" data-k="mode" data-v="exp" aria-pressed="' + (m === 'exp') + '">핵심만 (약 30초)</button></div><label class="field">읽는 속도<select data-change="pref-rate"><option value="0.85"' + (S.prefs.rate == 0.85 ? ' selected' : '') + '>천천히</option><option value="1"' + (S.prefs.rate == 1 ? ' selected' : '') + '>보통</option><option value="1.2"' + (S.prefs.rate == 1.2 ? ' selected' : '') + '>빠르게</option></select></label>' + voicePick() + '<b>낱말 풀이</b><div class="seg" role="group"><button data-act="pref" data-k="words" data-v="true" aria-pressed="' + (S.prefs.words !== false) + '">해설 전에 먼저 듣기</button><button data-act="pref" data-k="words" data-v="false" aria-pressed="' + (S.prefs.words === false) + '">건너뛰기</button></div><p class="small muted">선생님 목소리 파일이 있으면 그 목소리로, 없으면 이 기기에서 가장 자연스러운 한국어 목소리로 읽어 줍니다. 이어폰을 준비하면 현장에서 듣기 좋아요. 한 번 열어 둔 뒤에는 인터넷 없이도 작동합니다.</p></div>' +
+      (guide.ok ? '' : '<div class="banner warn">' + ic('info') + '<span>이 브라우저는 기기 음성 읽기를 지원하지 않아요. 해설 음성 파일이 있는 부분만 소리로 나오고, 나머지는 각 명소의 해설을 글로 읽어 주세요.</span></div>') +
+      '<div class="card"><h2 class="h2">해설 길이 고르기</h2><div class="seg" role="group"><button data-act="pref" data-k="mode" data-v="std" aria-pressed="' + (m === 'std') + '">표준 해설 (명소당 2~3분)</button><button data-act="pref" data-k="mode" data-v="exp" aria-pressed="' + (m === 'exp') + '">핵심만 (약 30초)</button></div><label class="field">읽는 속도<select data-change="pref-rate"><option value="0.85"' + (S.prefs.rate == 0.85 ? ' selected' : '') + '>천천히</option><option value="1"' + (S.prefs.rate == 1 ? ' selected' : '') + '>보통</option><option value="1.2"' + (S.prefs.rate == 1.2 ? ' selected' : '') + '>빠르게</option></select></label>' + voicePick() + '<b>낱말 풀이</b><div class="seg" role="group"><button data-act="pref" data-k="words" data-v="true" aria-pressed="' + (S.prefs.words !== false) + '">해설 전에 먼저 듣기</button><button data-act="pref" data-k="words" data-v="false" aria-pressed="' + (S.prefs.words === false) + '">건너뛰기</button></div><p class="small muted">해설 음성 파일이 있으면 그 목소리로, 없으면 이 기기에서 가장 자연스러운 한국어 목소리로 읽어 줍니다. 이어폰을 준비하면 현장에서 듣기 좋아요. 한 번 열어 둔 뒤에는 인터넷 없이도 작동합니다.</p></div>' +
       voiceCard() +
       ui.sec('답사 전에 듣는 기초 ' + ui.baseList().length + '단계', '<p class="small muted">지구과학을 배운 적이 없어도 괜찮아요. 버스에서 순서대로 들으면 현장 해설이 훨씬 잘 들립니다.</p><button class="btn primary block" data-act="play-base">' + ic('play') + '1단계부터 이어 듣기 (약 ' + Math.max(1, Math.round(ui.baseList().reduce(function (a, c) { return a + c.easy.join('').length; }, 0) / 330)) + '분)</button><div class="list">' + ui.baseList().map(function (c) { return '<button class="li" data-act="play-concept" data-id="' + c.id + '"><span class="ic">' + ic('play') + '</span><span class="tx">' + c.n + '. ' + esc(c.t) + '<small>' + esc(c.sum) + '</small></span></button>'; }).join('') + '</div>') +
       ui.sec('명소별 해설', '<div class="list">' + GEO.sites.map(function (s) { return '<button class="li" data-act="play" data-id="' + s.id + '" data-mode="' + m + '"><span class="ic">' + ic('play') + '</span><span class="tx">' + s.no + '. ' + esc(s.name) + '<small>' + esc(s.tag) + '</small></span><span class="mono small muted">' + (m === 'std' ? '약 ' + Math.max(2, Math.round(s.narr.reduce(function (a, n) { return a + n.x.length; }, 0) / 330)) + '분' : '30초') + '</span></button>'; }).join('') + '</div>') };
@@ -288,7 +288,7 @@
     if (!guide.playing || !guide.site) { bar.hidden = true; document.body.style.setProperty('--player', '0px'); V.markNarr(); return; }
     var q = guide.q[guide.i] || { t: '' }, pct = guide.q.length ? (guide.i + 1) / guide.q.length * 100 : 0;
     bar.hidden = false;
-    bar.innerHTML = '<div class="player-in"><button data-act="player-toggle" aria-label="' + (guide.paused ? '이어 듣기' : '잠시 멈춤') + '">' + ic(guide.paused ? 'play' : 'pause') + '</button><a href="' + (guide.site.href || '#site-' + guide.site.id) + '" style="color:inherit;text-decoration:none;min-width:0"><div class="t">' + esc(guide.site.name) + '</div><div class="s">' + esc(q.t) + (guide.fileAt >= 0 && guide.fileAt === guide.i ? ' · 선생님 목소리' : guide.mode === 'std' ? ' · 표준 해설' : '') + '</div></a><button data-act="player-next" aria-label="다음 부분">' + ic('next') + '</button><button data-act="player-close" aria-label="해설 끄기">' + ic('x') + '</button><div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+    bar.innerHTML = '<div class="player-in"><button data-act="player-toggle" aria-label="' + (guide.paused ? '이어 듣기' : '잠시 멈춤') + '">' + ic(guide.paused ? 'play' : 'pause') + '</button><a href="' + (guide.site.href || '#site-' + guide.site.id) + '" style="color:inherit;text-decoration:none;min-width:0"><div class="t">' + esc(guide.site.name) + '</div><div class="s">' + esc(q.t) + (guide.fileAt >= 0 && guide.fileAt === guide.i ? ' · AI 음성' : guide.mode === 'std' ? ' · 표준 해설' : '') + '</div></a><button data-act="player-next" aria-label="다음 부분">' + ic('next') + '</button><button data-act="player-close" aria-label="해설 끄기">' + ic('x') + '</button><div class="bar"><i style="width:' + pct + '%"></i></div></div>';
     V.markNarr();
   };
   guide.onchange = function () { V.player(); };
