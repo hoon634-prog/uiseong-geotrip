@@ -247,7 +247,7 @@ details.card .cur-item:first-of-type { border-top: 0; }
 
 /* ---------- map ---------- */
 .mapbox { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; position: relative; }
-.mapbox svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.mapbox > svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
 .map-county { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; stroke-linejoin: round; }
 .map-grid { stroke: var(--line); stroke-width: .6; }
 .map-lbl { font-family: var(--f-body); font-size: 9.5px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
@@ -614,5 +614,34 @@ canvas[data-scene], .site-card canvas[data-scene] { background: linear-gradient(
   .sq .sq-no { display: grid; }
   .sq .sq-nav, .link-btn[data-act="sq-all"] { display: none; }
 }
+
+/* ---------- v13: 별(★) 코스 — 지도 위의 별과 들르는 순서 (2026-12-27) ---------- */
+svg.st { display: block; width: 100%; height: 100%; }
+.st-p { fill: #f8b81f; stroke: #7d4a00; stroke-width: 1.5; stroke-linejoin: round; }
+.st-p.may { fill: var(--card); stroke: #a86800; stroke-width: 2; stroke-dasharray: 3.5 2; }
+svg.st .st-n, .map-pin .st-n { font-family: var(--f-mono); font-size: 13px; font-weight: 700; fill: #3a2200; text-anchor: middle; dominant-baseline: central; }
+.map-pin .st-l { font-family: var(--f-body); font-size: 13px; font-weight: 700; fill: var(--ink); dominant-baseline: central; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.map-pin .st-l.may { font-size: 11px; fill: var(--ink-2); }
+.map-pin.dim { opacity: .6; }
+.map-inset > rect { fill: var(--card); stroke: var(--line); }
+.map-inset .map-county { stroke-width: 5; }
+.map-inset .z { fill: rgba(194, 65, 12, .2); stroke: var(--hot); stroke-width: 7; }
+.lg-st { color: #b87400; margin-right: 4px; }
+:root[data-theme="dark"] .lg-st { color: #f8b81f; }
+:root[data-theme="dark"] .st-p.may { stroke: #f8b81f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lg-st { color: #f8b81f; } :root:not([data-theme="light"]) .st-p.may { stroke: #f8b81f; } }
+.card.star { border: 2px solid #e5a51c; }
+.stops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.stops li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding-bottom: 20px; }
+.stops li:last-child { padding-bottom: 0; }
+.stops li:not(:last-child)::before { content: ""; position: absolute; left: 19px; top: 44px; bottom: 4px; border-left: 2px dashed var(--line); }
+.stop-no { width: 40px; height: 40px; }
+.stop-b { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.stop-b b { font-size: 1.02rem; line-height: 1.35; }
+.stop-b b a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.stop-b .row { margin-top: 2px; }
+.stop-go { align-self: flex-start; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: var(--hot-soft); color: var(--hot); font-size: .8rem; font-weight: 600; }
+.lf-st { background: none; border: 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
+.lf-tt { padding: 2px 8px; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
