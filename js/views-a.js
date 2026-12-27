@@ -93,6 +93,7 @@
       '<dl class="kv"><div><dt>지층</dt><dd>' + esc(s.fm) + '<br><span class="small muted">' + esc(s.group) + '</span></dd></div><div><dt>시대</dt><dd>' + esc(s.age) + '</dd></div><div><dt>암석</dt><dd>' + esc(s.rock) + '</dd></div><div><dt>관찰 시간</dt><dd>약 ' + s.minutes + '분' + (d != null ? '<br><span class="small muted">여기서 ' + A.fmtDist(d) + '</span>' : '') + '</dd></div><div><dt>위치</dt><dd>' + esc(s.addr) + '</dd></div><div><dt>접근</dt><dd>' + esc(s.access) + '</dd></div></dl>' +
       (s.tip ? '<div class="banner tip">' + ic('info') + '<span><b>탐방 팁</b> ' + esc(s.tip) + '</span></div>' : '') +
       '<div class="banner warn">' + ic('shield') + '<span>' + esc(s.caution) + '</span></div>' +
+      (GEO.steps ? GEO.steps.section(s) : '') +
       ui.sec('해설', '<div class="stack" id="narr">' + s.narr.map(function (n, i) { return '<article class="narr-seg" data-seg="' + i + '"><div class="row"><h3 class="grow">' + esc(n.t) + '</h3><button class="icon-btn plain" data-act="play" data-id="' + id + '" data-mode="std" data-seg="' + i + '" aria-label="이 부분부터 듣기">' + ic('play') + '</button></div><p>' + esc(n.x) + '</p></article>'; }).join('') + '</div>') +
       ui.sec('현장에서 찾아볼 것', '<div class="card">' + s.look.map(function (l, i) { return '<div class="look"><button class="n' + (looks[i] ? ' done' : '') + '" data-act="look" data-id="' + id + '" data-i="' + i + '" aria-pressed="' + !!looks[i] + '" aria-label="' + esc(l.k) + ' 찾음 표시" style="border:0">' + (looks[i] ? '✓' : i + 1) + '</button><div><b>' + esc(l.k) + '</b><p class="small">' + esc(l.d) + '</p><p class="small" style="color:var(--hot)">미션: ' + esc(l.m) + '</p></div></div>'; }).join('') + '</div><a class="btn hot block" href="#ar-' + id + '">' + ic('lens') + 'AR 렌즈로 비춰 보기</a>') +
       ui.gallery(s) +
@@ -113,6 +114,7 @@
         im.src = ui.photoSrc(s, 0);
         ui.galErr(el);
       }
+      if (GEO.steps) GEO.steps.init(el);
       V.markNarr();
     } };
   };

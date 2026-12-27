@@ -1129,4 +1129,13 @@
   function fx(c, w, h, id, t, tm) { c.clearRect(0, 0, w, h); if (FX[id]) FX[id](c, w, h, t, tm); }
 
   GEO.scene = { paint: paint, fx: fx };
+  /* ‘만들어진 순서’ 그림(steps.js)이 같은 붓과 보관함을 쓰도록 내보낸다. add로 넣은 그림도 paint(canvas, id)로 그린다. */
+  GEO.scene.add = function (id, fn, seed) { P[id] = fn; SEED[id] = seed || 7; };
+  GEO.scene.kit = {
+    rng: rng, mix: mix, tone: tone, rgba: rgba, pick: pick, tex: tex, rockTex: rockTex,
+    path: path, poly: poly, ell: ell, rrect: rrect, edge: edge, bandPath: bandPath, shift: shift, lamin: lamin, bedLine: bedLine, spline: spline, ribbon: ribbon,
+    sky: sky, glow: glow, haze: haze, cloud: cloud, birds: birds, ridgePts: ridgePts, mountain: mountain, crown: crown, forest: forest, grass: grass, LEAF: LEAF,
+    streaks: streaks, specks: specks, pebble: pebble, pillow: pillow, rockBlock: rockBlock, shard: shard, relief: relief, finish: finish,
+    foot: foot, person: person, house: house, village: village, arrow: arrow, dinoSil: dinoSil
+  };
 })();
