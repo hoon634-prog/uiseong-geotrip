@@ -1,12 +1,12 @@
 /* 의성 지오트립 — 오프라인 캐시. 파일을 고친 뒤에는 VER 숫자를 올리면 모든 기기가 새 파일을 받습니다. */
-var VER = 'geotrip-v11';
+var VER = 'geotrip-v12';
 /* 해설 음성 파일(audio/*.mp3) 보관함. 앱을 고쳐도 지우지 않습니다. 같은 이름의 소리 파일을 새로 바꿨을 때만 숫자를 올리세요. */
-var VOICE = 'geotrip-voice-1';
+var VOICE = 'geotrip-voice-2';
 var CORE = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png',
   'css/app.css',
   'js/data-sites-1.js', 'js/data-sites-2.js', 'js/data-study.js', 'js/scenes.js', 'js/figs.js', 'js/core.js',
-  'js/views-a.js', 'js/views-b.js', 'js/tools.js', 'js/data-motive.js', 'js/inquiry.js', 'js/ar.js'
+  'js/views-a.js', 'js/views-b.js', 'js/steps.js', 'js/tools.js', 'js/data-motive.js', 'js/inquiry.js', 'js/ar.js'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VER).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
