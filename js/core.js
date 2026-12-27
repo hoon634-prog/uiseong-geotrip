@@ -68,7 +68,7 @@
 
   /* ---------- 스탬프 ---------- */
   function stamp(id, how) { if (state.stamps[id]) return false; state.stamps[id] = { t: Date.now(), how: how }; save(); return true; }
-  function stampCount() { return Object.keys(state.stamps).length; }
+  function stampCount() { return GEO.sites.filter(function (s) { return state.stamps[s.id]; }).length; }
   function quizPerfect(s) { return s.quiz.every(function (q, i) { return state.quiz[s.id + '-' + i] === true; }); }
 
   /* ---------- 오디오 가이드(기기 음성 + 선생님 목소리 파일) ---------- */

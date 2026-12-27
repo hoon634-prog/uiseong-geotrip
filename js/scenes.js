@@ -273,7 +273,7 @@
   }
   function village(c, x0, x1, y0, y1, n, s, R, kind) { var hs = []; for (var i = 0; i < n; i++) hs.push([x0 + R() * (x1 - x0), y0 + R() * (y1 - y0)]); hs.sort(function (a, b) { return a[1] - b[1]; }); hs.forEach(function (p) { var sc = s * (0.85 + 0.3 * (p[1] - y0) / ((y1 - y0) || 1)); if (kind === 'hanok' || (kind === 'mix' && R() < 0.4)) hanok(c, p[0], p[1], sc); else house(c, p[0], p[1], sc, pick(R, ['#3e6f9e', '#b04a3c', '#5b6670', '#2f7b6c', '#8a5a3c', '#4d7fae']), R); }); }
 
-  /* ---------- 12개 장면 ----------
+  /* ---------- 11개 장면 ----------
      각 함수의 u는 그림 크기의 단위(가로·세로 곱의 제곱근 / 100). 나무·자갈 같은 물체 크기에 쓴다. */
   var P = {};
 
@@ -348,81 +348,6 @@
     village(c, w * 0.25, w * 0.4, h * 0.358, h * 0.38, 7, u * 0.75, R); village(c, w * 0.575, w * 0.67, h * 0.466, h * 0.482, 5, u * 0.95, R); village(c, w * 0.88, w * 0.99, h * 0.505, h * 0.535, 6, u * 1.15, R);
     var hg2 = c.createLinearGradient(0, h * 0.24, 0, h * 0.58); hg2.addColorStop(0, rgba('#eef0e2', 0)); hg2.addColorStop(0.36, rgba('#eef0e2', 0.5)); hg2.addColorStop(1, rgba('#eef0e2', 0)); c.fillStyle = hg2; c.fillRect(0, h * 0.24, w, h * 0.34);
     finish(c, w, h, { warm: 0.3 });
-  };
-
-  /* 2. 쌍호리 퇴적층: 자갈이 박힌 역암과 자주색 실트암이 번갈아 쌓인 노두 */
-  P.conglo = function (c, w, h, R, u) {
-    var i, k;
-    sky(c, w, h, ['#9fcbe8', '#d8eaef'], 0.12);
-    forest(c, -u * 6, w + u * 6, -u * 4, h * 0.1, u * 5.5, LEAF.sum, R, 1.1, ['#cfe1e3', 0.35]);
-    forest(c, -u * 6, w + u * 6, h * 0.06, h * 0.2, u * 4.2, LEAF.deep, R, 1.15);
-    function bd(y, amp) { var e = edge(-4, w + 4, h * y, h * (amp || 0.006), R, 36, 11); e.forEach(function (p) { p[1] += h * 0.012 * (p[0] / w - 0.5); }); return e; }
-    var B = [bd(0.218, 0.012), bd(0.475), bd(0.497), bd(0.606), bd(0.716), bd(0.882, 0.01)], kinds = ['g', 's', 'g', 'm', 'g'], base = { g: '#b6a284', s: '#cbb693', m: '#7d5268' };
-    for (i = 0; i < 5; i++) { bandPath(c, B[i], B[i + 1]); c.fillStyle = base[kinds[i]]; c.fill(); }
-    c.save(); bandPath(c, B[0], B[5]); c.clip();
-    rockTex(c, 0, h * 0.18, w, h * 0.72, R, 0.55, 0.35, 0.25);
-    lamin(c, B[1], B[2], 4, 'rgba(255,250,235,.25)', 'rgba(90,60,30,.2)', Math.max(0.5, u * 0.15));
-    lamin(c, B[3], B[4], 8, 'rgba(255,235,250,.12)', 'rgba(40,10,30,.22)', Math.max(0.5, u * 0.18));
-    for (i = 0; i < Math.round(w / u * 0.25); i++) ell(c, R() * w, h * (0.62 + R() * 0.085), u * (0.4 + R() * 0.9), u * (0.25 + R() * 0.4), (R() - 0.5) * 0.4, 'rgba(170,184,150,.55)');
-    /* 자갈: 작은 것이 많고 큰 것은 드물다 */
-    var PC = ['#9b9a93', '#e8e2d4', '#6a6661', '#c7a291', '#8d9884', '#a88d72', '#bdb6a8', '#5c6570', '#d6cbb5'];
-    function gravel(bi, ya, yb, dens, big) {
-      c.save(); bandPath(c, B[bi], B[bi + 1]); c.clip();
-      var n = Math.min(1400, Math.round(w * h * (yb - ya) / (u * u) * dens)), ps = [];
-      for (var q = 0; q < n; q++) ps.push([R() * w, h * (ya + R() * (yb - ya)), u * (0.35 + Math.pow(R(), 2.6) * big), R()]);
-      ps.sort(function (a, b) { return a[1] - b[1]; });
-      ps.forEach(function (p) { pebble(c, p[0], p[1], p[2], p[2] * (0.62 + p[3] * 0.4), (p[3] - 0.5) * 1.4, PC[Math.floor(p[3] * 977) % PC.length], 'rgba(45,30,18,.34)'); });
-      /* 자갈 겉면의 잔 알갱이와 얼룩, 자갈 사이를 메운 모래 */
-      var by = h * ya, bh = h * (yb - ya);
-      tex(c, 'fine', 0, by, w, bh, 0.42, 'overlay', 0.35, 0.35, R() * 128, R() * 128);
-      tex(c, 'fbm', 0, by, w, bh, 0.3, 'soft-light', 1.6, 1.6, R() * 256, R() * 256);
-      specks(c, 0, by, w, bh, Math.min(2500, Math.round(n * 1.2)), [base.g, '#a8946f', '#c9b796'], R, Math.max(0.35, u * 0.2), 0.6);
-      c.restore();
-    }
-    gravel(0, 0.21, 0.485, 0.13, 3.1); gravel(2, 0.49, 0.615, 0.12, 2.4); gravel(4, 0.71, 0.89, 0.12, 2.8);
-    /* 빠져나간 자갈 자리(구멍) */
-    relief(c, function (m) { m.beginPath(); for (var q = 0; q < 9; q++) { var y = h * (R() < 0.6 ? 0.24 + R() * 0.22 : 0.73 + R() * 0.14), r = u * (0.8 + R() * 1.4); eAdd(m, R() * w, y, r, r * 0.7, (R() - 0.5)); } m.fill(); }, { fill: '#5a4636', fa: 0.7, d: u * 0.5, dark: '#1b120b', lit: '#e9dcc4', da: 0.6, la: 0.45 });
-    /* 포개진 자갈: 납작한 자갈이 한쪽으로 비스듬히 기대어 있다 */
-    var irx = u * 2.6, ix0 = w * 0.58 - irx * 0.95 * 2.5;
-    for (k = 5; k >= 0; k--) { var rx0 = irx * (0.9 + R() * 0.2), px = ix0 + k * irx * 0.95, py = h * 0.4 + (R() - 0.5) * u * 0.6, col0 = pick(R, ['#8f8e88', '#a9a49a', '#7d7a74', '#b8ad9d', '#9c8f80']);
-      pebble(c, px, py, rx0, rx0 * 0.36, -0.6, col0, 'rgba(45,30,18,.45)');
-      c.strokeStyle = 'rgba(40,28,18,.4)'; c.lineWidth = Math.max(0.5, u * 0.12); c.beginPath(); c.ellipse(px, py, rx0, rx0 * 0.36, -0.6, 0, TAU); c.stroke(); }
-    /* 둥글게 닳은 큰 자갈 */
-    pebble(c, w * 0.7, h * 0.553, u * 3.6, u * 3.0, -0.15, '#d1ccc2', 'rgba(40,28,18,.45)');
-    /* 자주색 층 위의 그늘(단단한 역암이 처마처럼 튀어나옴) */
-    bandPath(c, B[3], shift(B[3], h * 0.03)); var og = c.createLinearGradient(0, h * 0.6, 0, h * 0.635); og.addColorStop(0, 'rgba(20,8,16,.45)'); og.addColorStop(1, 'rgba(20,8,16,0)'); c.fillStyle = og; c.fill();
-    bedLine(c, B[3], Math.max(0.8, u * 0.3), 'rgba(30,15,20,.55)'); bedLine(c, B[4], Math.max(0.8, u * 0.3), 'rgba(30,15,20,.45)', 'rgba(255,240,220,.25)');
-    streaks(c, 0, h * 0.22, w, h * 0.66, Math.round(w / u * 0.5), '#2e241c', 0.16, R, u * 0.6);
-    for (i = 0; i < 5; i++) lichen(c, R() * w, h * (0.25 + R() * 0.55), u * (0.8 + R() * 1.2), ['#c9d3a8', '#e6e3d0', '#d8b966'], R);
-    c.restore();
-    /* 노두 위 가장자리의 흙과 풀 */
-    bedLine(c, B[0], Math.max(1, u * 0.6), 'rgba(52,62,30,.75)');
-    grass(c, -u, w + u, h * 0.215, u * 2.2, Math.round(w / u * 2.2), ['#4f7a35', '#6d9a45', '#8db25a'], R, Math.max(0.5, u * 0.18));
-    /* 기린초와 붉은점모시나비 */
-    var sx = w * 0.19, sy = h * 0.305, ss = u * 3.4;
-    c.fillStyle = 'rgba(40,30,15,.3)'; c.beginPath(); c.ellipse(sx + ss * 0.2, sy + ss * 0.35, ss * 1.1, ss * 0.3, 0, 0, TAU); c.fill();
-    for (k = 0; k < 22; k++) { var a = R() * TAU, dd = R() * ss * 0.9; ell(c, sx + Math.cos(a) * dd, sy + Math.sin(a) * dd * 0.45, ss * 0.2, ss * 0.1, a, pick(R, ['#5d8c34', '#7aa947', '#93bf57'])); }
-    for (k = 0; k < 11; k++) star(c, sx + (R() - 0.5) * ss * 1.6, sy - ss * 0.2 + (R() - 0.5) * ss * 0.55, ss * (0.13 + R() * 0.06), pick(R, ['#f5cb2a', '#f0bd18', '#f8d64a']), '#d08e10');
-    /* 붉은점모시나비: 반투명한 흰 날개, 앞날개의 검은 무늬, 뒷날개의 붉은 점 */
-    c.save(); c.translate(w * 0.245, h * 0.262); c.rotate(-0.35); var bs = u * 2.3;
-    c.fillStyle = 'rgba(30,25,15,.18)'; c.beginPath(); c.ellipse(bs * 0.3, bs * 0.5, bs * 1.2, bs * 0.4, 0, 0, TAU); c.fill();
-    [-1, 1].forEach(function (sd) {
-      c.fillStyle = 'rgba(250,250,244,.95)'; c.beginPath(); c.moveTo(0, -bs * 0.12); c.quadraticCurveTo(sd * bs * 0.55, -bs * 0.95, sd * bs * 1.25, -bs * 0.66); c.quadraticCurveTo(sd * bs * 1.22, -bs * 0.08, sd * bs * 0.08, bs * 0.06); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(160,165,170,.45)'; c.beginPath(); c.moveTo(sd * bs * 1.25, -bs * 0.66); c.quadraticCurveTo(sd * bs * 1.23, -bs * 0.3, sd * bs * 0.95, -bs * 0.2); c.quadraticCurveTo(sd * bs * 1.02, -bs * 0.5, sd * bs * 0.98, -bs * 0.74); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(248,248,242,.95)'; c.beginPath(); c.moveTo(0, bs * 0.04); c.quadraticCurveTo(sd * bs * 1.02, -bs * 0.02, sd * bs * 0.84, bs * 0.52); c.quadraticCurveTo(sd * bs * 0.42, bs * 0.95, 0, bs * 0.42); c.closePath(); c.fill();
-      c.strokeStyle = 'rgba(70,70,70,.35)'; c.lineWidth = Math.max(0.4, bs * 0.025); c.beginPath(); c.moveTo(0, -bs * 0.05); c.lineTo(sd * bs * 1.1, -bs * 0.6); c.moveTo(0, 0); c.lineTo(sd * bs * 1.05, -bs * 0.3); c.moveTo(0, bs * 0.1); c.lineTo(sd * bs * 0.75, bs * 0.5); c.stroke();
-      ell(c, sd * bs * 0.62, -bs * 0.52, bs * 0.08, bs * 0.06, 0, '#2a2a2a'); ell(c, sd * bs * 0.82, -bs * 0.34, bs * 0.06, bs * 0.05, 0, '#2a2a2a');
-      ell(c, sd * bs * 0.5, bs * 0.32, bs * 0.15, bs * 0.15, 0, '#1f1f1f'); ell(c, sd * bs * 0.5, bs * 0.32, bs * 0.1, bs * 0.1, 0, '#e0313a'); ell(c, sd * bs * 0.3, bs * 0.56, bs * 0.1, bs * 0.1, 0, '#1f1f1f'); ell(c, sd * bs * 0.3, bs * 0.56, bs * 0.065, bs * 0.065, 0, '#e0313a');
-    });
-    c.fillStyle = '#2b2b2b'; c.beginPath(); c.ellipse(0, bs * 0.05, bs * 0.08, bs * 0.45, 0, 0, TAU); c.fill(); ell(c, 0, -bs * 0.42, bs * 0.08, bs * 0.08, 0, '#2b2b2b');
-    c.strokeStyle = '#2b2b2b'; c.lineWidth = Math.max(0.4, bs * 0.035); c.beginPath(); c.moveTo(0, -bs * 0.45); c.quadraticCurveTo(-bs * 0.12, -bs * 0.7, -bs * 0.24, -bs * 0.85); c.moveTo(0, -bs * 0.45); c.quadraticCurveTo(bs * 0.12, -bs * 0.7, bs * 0.24, -bs * 0.85); c.stroke();
-    ell(c, -bs * 0.24, -bs * 0.86, bs * 0.04, bs * 0.04, 0, '#2b2b2b'); ell(c, bs * 0.24, -bs * 0.86, bs * 0.04, bs * 0.04, 0, '#2b2b2b');
-    c.restore();
-    /* 발치: 떨어진 자갈과 풀 */
-    bandPath(c, B[5], [[-4, h + 2], [w + 4, h + 2]]); var bg = c.createLinearGradient(0, h * 0.88, 0, h); bg.addColorStop(0, '#6f6d4f'); bg.addColorStop(1, '#7f8a58'); c.fillStyle = bg; c.fill();
-    for (i = 0; i < Math.round(w / u * 0.6); i++) pebble(c, R() * w, h * (0.9 + R() * 0.09), u * (0.4 + R() * 0.9), u * (0.3 + R() * 0.5), R(), pick(R, PC), 'rgba(30,25,15,.3)');
-    grass(c, 0, w, h * 0.96, u * 3, Math.round(w / u * 2.5), ['#4f7a35', '#6d9a45', '#a3b866'], R, Math.max(0.5, u * 0.2));
-    finish(c, w, h);
   };
 
   /* 3. 해망산 거대건열: 자주색 이암을 쐐기 모양으로 가른 틈, 위의 모래가 흘러들어 채웠다 */
@@ -834,7 +759,7 @@
     finish(c, w, h, { warm: 0.25, vig: 0.35 });
   };
 
-  /* ⑪ 빙계군립공원(빙계계곡): 세로·가로로 갈라진 화산암 절벽, 너덜(돌무더기), 빙혈과 온혈, 계곡과 오층석탑 */
+  /* ⑩ 빙계군립공원(빙계계곡): 세로·가로로 갈라진 화산암 절벽, 너덜(돌무더기), 빙혈과 온혈, 계곡과 오층석탑 */
   function pagoda(c, x, y, s) {
     var col = '#b9b3a6', bw = s * 0.42, yy = y, k;
     function blk(y0, y1, x0, x1) { var g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, tone(col, 0.2)); g.addColorStop(0.6, col); g.addColorStop(1, tone(col, -0.3)); c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, y1 - y0); }
@@ -979,7 +904,7 @@
   P.fallback = function (c, w, h, R, u) { sky(c, w, h, ['#cfe5f2', '#edf4e4'], 0.5); mountain(c, w, ridgePts(w, h * 0.5, h * 0.12, R), h, '#6f9a6a', R, { trees: u * 0.8 }); finish(c, w, h); };
 
   /* ---------- 그리기 · 보관 · 나눠 그리기 ---------- */
-  var SEED = { basin: 11, conglo: 23, cracks: 37, nuruk: 41, pillars: 53, cliff: 67, slab: 71, slab2: 83, tuff: 97, stromat: 101, talus: 113, caldera: 127 };
+  var SEED = { basin: 11, cracks: 37, nuruk: 41, pillars: 53, cliff: 67, slab: 71, slab2: 83, tuff: 97, stromat: 101, talus: 113, caldera: 127 };
   var CACHE = {}, KEYS = [], PIX = 0, MAXPIX = 9e6;
   function store(key, canvas) {
     if (canvas.width * canvas.height > 2.5e6) return;
@@ -1076,10 +1001,6 @@
     for (var d = 0; d < 4; d++) { var x = ((tm * 0.05 + d * 0.3) % 1.2 - 0.1) * w, y = h * 0.82; c.fillStyle = 'rgba(214,176,90,.88)'; c.beginPath(); c.moveTo(x - w * 0.16, y); c.quadraticCurveTo(x - w * 0.02, y - h * 0.13, x + w * 0.03, y - h * 0.12); c.lineTo(x + w * 0.09, y); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,240,200,.3)'; c.beginPath(); c.moveTo(x - w * 0.16, y); c.quadraticCurveTo(x - w * 0.02, y - h * 0.13, x + w * 0.03, y - h * 0.12); c.quadraticCurveTo(x - w * 0.04, y - h * 0.08, x - w * 0.16, y); c.fill(); c.strokeStyle = 'rgba(120,85,30,.7)'; c.lineWidth = 1.5; for (var k = 0; k < 4; k++) { c.beginPath(); c.moveTo(x - w * 0.02 + k * w * 0.014, y - h * 0.12 + k * h * 0.01); c.lineTo(x + w * 0.035 + k * w * 0.014, y); c.stroke(); } }
     for (var a = 0; a < 3; a++) arrow(c, w * (0.12 + a * 0.3), h * (0.45 + a * 0.06), w * (0.3 + a * 0.3), h * (0.45 + a * 0.06), 'rgba(255,255,255,.9)', 3);
     c.fillStyle = 'rgba(214,176,90,.88)'; c.fillRect(0, h * 0.82, w, h * 0.18); if (t <= 0.72) label(c, w, h, t > 0.45 ? '모래 언덕의 내리막에 사층리가 생긴다' : '모래가 굳어 사암이 된다');
-  };
-  FX.flood = function (c, w, h, t, tm) {
-    if (t <= 0.18) return; if (t > 0.45) { c.fillStyle = 'rgba(150,110,70,' + (t > 0.72 ? 0.55 : 0.4) + ')'; c.fillRect(0, h * 0.25, w, h * 0.75); for (var i = 0; i < 26; i++) { var x = ((i * 0.137 + tm * (0.05 + (i % 4) * 0.02)) % 1.1 - 0.05) * w, y = h * (0.35 + (i * 0.618 % 1) * 0.55), s = 5 + (i % 5) * 4; c.save(); c.translate(x, y); c.rotate(tm * 2 + i); pebble(c, 0, 0, s * 1.3, s, 0, ['#9c9a94', '#e8e3d8', '#b7a59a'][i % 3], 'rgba(40,30,20,.35)'); c.restore(); } for (var a = 0; a < 3; a++) arrow(c, w * 0.12, h * (0.4 + a * 0.18), w * 0.34, h * (0.44 + a * 0.18), 'rgba(255,255,255,.85)', 3); label(c, w, h, t > 0.72 ? '산에서 평지로: 부채꼴로 퍼지는 자갈 하천' : '홍수가 자갈과 바위를 굴린다'); }
-    else { c.fillStyle = 'rgba(120,150,180,.25)'; c.fillRect(0, h * 0.7, w, h * 0.3); label(c, w, h, '물이 빠지고 자갈이 포개져 남는다'); }
   };
   FX.crack = function (c, w, h, t, tm) {
     if (t > 0.72) { water(c, w, h, h * 0.5, 0.35, tm); c.fillStyle = 'rgba(90,55,70,.5)'; c.fillRect(0, h * 0.5, w, h * 0.5); for (var i = 0; i < 40; i++) { var x = (i * 61 % 100) / 100 * w, y = ((i * 29 % 100) / 100 + tm * 0.5) % 1; c.strokeStyle = 'rgba(190,225,255,.8)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y * h * 0.5); c.lineTo(x - 3, y * h * 0.5 + 12); c.stroke(); } }

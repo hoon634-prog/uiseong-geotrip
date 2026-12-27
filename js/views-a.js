@@ -17,10 +17,29 @@
   ui.words = function (list) { return '<dl class="wd">' + list.map(function (w) { return '<div><dt>' + esc(w[0]) + '</dt><dd>' + esc(w[1]) + '</dd></div>'; }).join('') + '</dl>'; };
   /* 현장 사진: s.photos[0]은 맨 위 사진(img/sites/<id>.jpg), 1번부터는 <id>-2.jpg, <id>-3.jpg … */
   ui.photoSrc = function (s, i) { return 'img/sites/' + s.id + (i ? '-' + (i + 1) : '') + '.jpg'; };
-  /* 명소 12곳과 '함께 들르는 곳'(GEO.pois)을 id 하나로 찾는다. 사진 출처는 장소마다 credit이 있으면 그것을 쓴다. */
+  /* 지질명소와 '함께 들르는 곳'(GEO.pois)을 id 하나로 찾는다. 사진 출처는 장소마다 credit이 있으면 그것을 쓴다. */
   ui.place = function (id) { return A.site(id) || (GEO.pois || []).filter(function (p) { return p.id === id; })[0]; };
   ui.credit = function (s) { return (s && s.credit) || GEO.photoCredit || ''; };
-  ui.poiMap = function (p) { return p.lat != null ? 'https://map.kakao.com/link/map/' + encodeURIComponent(p.name) + ',' + p.lat + ',' + p.lon : 'https://map.kakao.com/link/search/' + encodeURIComponent(p.q || p.name); };
+  ui.poiMap = function (p) { return p.lat != null ? 'https://map.kakao.com/link/map/' + encodeURIComponent(p.pin || p.name) + ',' + p.lat + ',' + p.lon : 'https://map.kakao.com/link/search/' + encodeURIComponent(p.q || p.name); };
+  ui.wayTo = function (p) { return 'https://map.kakao.com/link/to/' + encodeURIComponent(p.pin || p.name) + ',' + p.lat + ',' + p.lon; };
+  /* 코스: star가 켜진 코스(반나절·한나절)는 들르는 곳을 순서 번호가 든 별로 보여 준다. */
+  ui.course = function (id) { return GEO.courses.filter(function (c) { return c.id === id; })[0]; };
+  ui.cname = function (c) { return (c.star ? '★ ' : '') + c.name; };
+  ui.star = function (x, y, R, n) {
+    for (var P = [], i = 0; i < 10; i++) { var a = (i * 36 - 90) * Math.PI / 180, r = i % 2 ? R * 0.56 : R; P.push((x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1)); }
+    return '<polygon class="st-p' + (n ? '' : ' may') + '" points="' + P.join(' ') + '"/>' + (n ? '<text class="st-n" x="' + x.toFixed(1) + '" y="' + (y + R * 0.05).toFixed(1) + '">' + n + '</text>' : '');
+  };
+  ui.starIcon = function (n) { return '<svg class="st" viewBox="0 0 36 36" aria-hidden="true">' + ui.star(18, 19, 16, n) + '</svg>'; };
+  /* 별 코스에서 들르는 순서: 머무는 시간, 할 일, 다음 곳까지 차로 가는 시간. opt(시간이 남으면 들를 곳)는 빈 별로 맨 끝에 붙인다. */
+  ui.stopList = function (c) {
+    var L = c.stops.map(function (id, i) { return [id, c.plan[i], i + 1]; }).concat((c.opt || []).map(function (q) { return [q.id, q, 0]; }));
+    return '<ol class="stops">' + L.map(function (e) {
+      var id = e[0], q = e[1], n = e[2], p = ui.place(id), s = A.site(id), href = s ? '#site-' + id : p.x ? '#poi-' + id : '';
+      return '<li' + (n ? '' : ' class="may"') + '><span class="stop-no">' + ui.starIcon(n) + '</span><div class="stop-b">' + (n ? '' : '<span class="stop-go">시간이 남으면</span>') + '<b>' + (href ? '<a href="' + href + '">' + esc(p.name) + '</a>' : esc(p.name)) + '</b><span class="small muted">' + (s ? '지질명소 ' + s.no : '함께 들르는 곳') + ' · 약 ' + q.m + '분</span><p class="small">' + esc(q.x) + '</p>' +
+        '<div class="row"><a class="btn sm" target="_blank" rel="noopener" href="' + ui.wayTo(p) + '">' + ic('nav') + '길찾기</a>' + (s ? '<button class="btn sm" data-act="play" data-id="' + id + '" data-mode="' + (S.prefs.mode || 'std') + '">' + ic('sound') + '해설 듣기</button>' : '') + '</div>' +
+        (q.go ? '<span class="stop-go">다음 곳까지 차로 약 ' + q.go + '분</span>' : '') + '</div></li>';
+    }).join('') + '</ol>';
+  };
   ui.gallery = function (s) {
     if (GEO.env.artifact || !s.photos || s.photos.length < 2) return '';
     var cr = ui.credit(s);
@@ -33,11 +52,11 @@
   ui.poiRow = function (p) {
     if (!p.x) return '<a href="' + ui.poiMap(p) + '" target="_blank" rel="noopener"><span class="ic">' + ic('pin') + '</span><span class="tx">' + esc(p.name) + '<small>' + esc(p.d) + '</small></span></a>';
     var th = !GEO.env.artifact && p.photos ? '<span class="ic th"><img src="' + ui.photoSrc(p, 0) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>' : '<span class="ic">' + ic('pin') + '</span>';
-    return '<a href="#poi-' + p.id + '">' + th + '<span class="tx">' + esc(p.name) + '<small>' + esc(p.d) + '</small><small class="more">사진과 안내 보기 ›</small></span></a>';
+    return '<a href="#poi-' + p.id + '">' + th + '<span class="tx">' + esc(p.name) + '<small>' + esc(p.d) + '</small><small class="more">' + (p.photos ? '사진과 ' : '') + '안내 보기 ›</small></span></a>';
   };
   ui.baseList = function () { return GEO.concepts.filter(function (c) { return c.lv === 'base'; }).sort(function (a, b) { return a.n - b.n; }); };
   ui.strat = function () {
-    var U = [['g0', '바탕 암석', '변성암', []], ['g1', '낙동층', '역암·사암', ['angye']], ['g1', '하산동층', '역암·사암·자색 이암', ['ssangho', 'haemang']], ['g1', '진주층', '사암·검은 셰일', ['nuruk']], ['g2', '일직층', '사암·셰일', []], ['g2', '후평동층', '사암·역암', []], ['g2', '점곡층', '청회색 셰일·실트암', ['jeomgok', 'beteul']], ['g2', '사곡층', '붉은 사암·이암', ['jeori', 'mancheon']], ['g3', '구산동응회암', '화산재층(열쇠층)', ['gusandong']], ['g2', '춘산층', '셰일·실트암', []], ['g2', '신양동층', '검은 셰일', ['stromat']], ['g3', '유천층군', '화산암', ['geumseong', 'binggye']]];
+    var U = [['g0', '바탕 암석', '변성암', []], ['g1', '낙동층', '역암·사암', ['angye']], ['g1', '하산동층', '역암·사암·자색 이암', ['haemang']], ['g1', '진주층', '사암·검은 셰일', ['nuruk']], ['g2', '일직층', '사암·셰일', []], ['g2', '후평동층', '사암·역암', []], ['g2', '점곡층', '청회색 셰일·실트암', ['jeomgok', 'beteul']], ['g2', '사곡층', '붉은 사암·이암', ['jeori', 'mancheon']], ['g3', '구산동응회암', '화산재층(열쇠층)', ['gusandong']], ['g2', '춘산층', '셰일·실트암', []], ['g2', '신양동층', '검은 셰일', ['stromat']], ['g3', '유천층군', '화산암', ['geumseong', 'binggye']]];
     return '<div class="strat" role="list" aria-label="서쪽에서 동쪽으로, 오래된 지층에서 젊은 지층 순서">' + U.map(function (u) { return '<div class="u ' + u[0] + '" role="listitem"><span>' + u[1] + '<small>' + u[2] + '</small></span><span class="dots">' + u[3].map(function (id) { var s = A.site(id); return '<a href="#site-' + id + '" aria-label="' + esc(s.name) + '">' + s.no + '</a>'; }).join('') + '</span></div>'; }).join('') + '</div><p class="small muted">← 서쪽·오래됨 &nbsp;&nbsp; 동쪽·젊음 → &nbsp; 숫자를 누르면 그 지층의 명소로 이동합니다. (안계분지는 낙동층~하산동층 위의 지형)</p>';
   };
 
@@ -50,12 +69,12 @@
       : GEO.env.artifact ? '<div class="banner">' + ic('info') + '<span><b>미리보기 화면입니다</b><br>여기서는 카메라와 GPS를 쓸 수 없어요. AR은 ‘연습 장면’과 ‘사진’으로, 스탬프는 퀴즈로 체험해 보세요. 현장용은 앱 폴더를 https 주소에 올려 사용합니다.</span></div>'
       : (geo.pos ? '' : '<button class="banner" data-act="loc-on" style="border:0;text-align:left;width:100%">' + ic('nav') + '<span><b>내 위치 켜기</b><br>가까운 명소 안내와 도착 스탬프에 쓰입니다. 위치는 이 기기 안에서만 사용해요.</span></button>');
     return { title: '의성 지오트립', html:
-      '<section class="hero"><canvas data-scene="slab" aria-hidden="true"></canvas><div class="hero-txt"><span class="eyebrow">Uiseong Geopark · Field Trip</span><h2 class="h-display">1억 년 전 호숫가로<br>떠나는 지질 답사</h2><p>공룡 발자국, 꺼져 내린 화산, 한여름의 얼음골. 의성 국가지질공원의 지질명소 12곳을 걷고, 비춰 보고, 재고, 풀어 보세요.</p><a class="btn primary" href="#sites">' + ic('pin') + '답사 시작하기</a></div></section>' +
+      '<section class="hero"><canvas data-scene="slab" aria-hidden="true"></canvas><div class="hero-txt"><span class="eyebrow">Uiseong Geopark · Field Trip</span><h2 class="h-display">1억 년 전 호숫가로<br>떠나는 지질 답사</h2><p>공룡 발자국, 꺼져 내린 화산, 한여름의 얼음골. 의성 국가지질공원의 지질명소 ' + GEO.sites.length + '곳을 걷고, 비춰 보고, 재고, 풀어 보세요.</p><a class="btn primary" href="#sites">' + ic('pin') + '답사 시작하기</a></div></section>' +
       nearHtml +
       '<div class="quick"><a href="#prep">' + ic('bag') + '답사 준비</a><a href="#audio">' + ic('sound') + '오디오 가이드</a><a href="#courses">' + ic('route') + '추천 코스</a><a href="#tools">' + ic('tools') + '탐구 도구</a></div>' +
       '<a class="card" href="#study" style="text-decoration:none;color:inherit"><span class="eyebrow">지구과학이 처음이라면</span><div class="row"><b class="grow">기초 ' + base.length + '단계부터 시작하세요</b><span class="mono">' + bn + ' / ' + base.length + '</span></div><div class="progress"><i style="width:' + (bn / base.length * 100) + '%"></i></div><p class="small muted">암석, 지층, 화석, 화산. 배운 적이 없어도 괜찮아요. 읽거나 들으면 답사 준비가 끝납니다.</p></a>' +
-      '<a class="card" href="#pass" style="text-decoration:none;color:inherit"><div class="row"><b class="grow">나의 답사 스탬프</b><span class="mono">' + n + ' / 12</span></div><div class="progress"><i style="width:' + (n / 12 * 100) + '%"></i></div></a>' +
-      ui.sec('지질명소 12', '<div class="hscroll">' + GEO.sites.map(ui.siteCard).join('') + '</div>', '<a href="#sites">전체 보기</a>') +
+      '<a class="card" href="#pass" style="text-decoration:none;color:inherit"><div class="row"><b class="grow">나의 답사 스탬프</b><span class="mono">' + n + ' / ' + GEO.sites.length + '</span></div><div class="progress"><i style="width:' + (n / GEO.sites.length * 100) + '%"></i></div></a>' +
+      ui.sec('지질명소 ' + GEO.sites.length,'<div class="hscroll">' + GEO.sites.map(ui.siteCard).join('') + '</div>', '<a href="#sites">전체 보기</a>') +
       ui.sec('서쪽에서 동쪽으로, 지층의 순서', ui.strat()) +
       ui.sec('먼저 읽는 이야기', '<div class="list">' + GEO.stories.map(function (s) { return '<a href="#story-' + s.id + '"><span class="ic">' + ic('story') + '</span><span class="tx">' + esc(s.t) + '</span>' + ic('back').replace('<svg', '<svg style="width:18px;height:18px;transform:rotate(180deg);color:var(--ink-3)"') + '</a>'; }).join('') + '</div>') +
       '<div class="card flat"><span class="eyebrow">답사 한마디</span><p>' + TIPS[new Date().getDate() % TIPS.length] + '</p></div>' +
@@ -71,7 +90,7 @@
     /* 위치를 모를 때는 「의성지질공원 자료집」의 여섯 장 순서로 제목을 붙여 보여 준다. */
     var byChap = !geo.pos && GEO.chapters, last = -1;
     var rows = list.map(function (s) { var h = ''; if (byChap && s.chap && s.chap !== last) { last = s.chap; h = '<h3 class="chap-h">' + esc(GEO.chapters[s.chap]) + '</h3>'; } return h + ui.siteRow(s); }).join('');
-    return { title: '지질명소', back: true, html: '<div class="seg" role="group" aria-label="분류">' + seg + '</div>' + (geo.pos ? '<p class="small muted">내 위치에서 가까운 순서입니다.</p>' : '<p class="small muted">번호와 순서는 「의성지질공원 자료집」(2026)을 따랐습니다. 오래된 시대에서 오늘로 옵니다.</p>') + '<div class="stack">' + rows + '</div>' + ui.sec('함께 들르는 곳', '<div class="list">' + GEO.pois.map(ui.poiRow).join('') + '</div>') };
+    return { title: '지질명소', back: true, html: '<div class="seg" role="group" aria-label="분류">' + seg + '</div>' + (geo.pos ? '<p class="small muted">내 위치에서 가까운 순서입니다.</p>' : '<p class="small muted">「의성지질공원 자료집」(2026)의 순서를 따랐습니다. 오래된 시대에서 오늘로 옵니다. 번호는 이 앱에서 붙인 번호예요.</p>') + '<div class="stack">' + rows + '</div>' + ui.sec('함께 들르는 곳', '<div class="list">' + GEO.pois.map(ui.poiRow).join('') + '</div>') };
   };
   V.acts.filter = function (t) { filter = t.dataset.cat; V.render(true); };
 
@@ -85,7 +104,7 @@
     var chap = s.chap && GEO.chapters ? GEO.chapters[s.chap] : '';
     var html =
       '<div class="site-hero"><canvas data-scene="' + s.scene + '" data-photo="' + s.id + '" aria-hidden="true"></canvas><span class="cap">장면 그림 (실제 모습과 다를 수 있음)</span></div>' +
-      '<section class="sec">' + (chap ? '<span class="chap-tag">' + esc(chap) + '</span>' : '') + '<span class="eyebrow">' + ('0' + s.no).slice(-2) + ' / 12 · ' + esc(s.en) + '</span><h2 class="h-display" style="font-size:1.7rem">' + esc(s.name) + '</h2><p class="muted">' + esc(s.tag) + '</p><div class="chips">' + ui.chip(s.cat) + s.keywords.map(function (k) { return '<span class="chip">' + esc(k) + '</span>'; }).join('') + '</div></section>' +
+      '<section class="sec">' + (chap ? '<span class="chap-tag">' + esc(chap) + '</span>' : '') + '<span class="eyebrow">' + ('0' + s.no).slice(-2) + ' / ' + GEO.sites.length + ' · ' + esc(s.en) + '</span><h2 class="h-display" style="font-size:1.7rem">' + esc(s.name) + '</h2><p class="muted">' + esc(s.tag) + '</p><div class="chips">' + ui.chip(s.cat) + s.keywords.map(function (k) { return '<span class="chip">' + esc(k) + '</span>'; }).join('') + '</div></section>' +
       '<div class="acts"><button class="btn primary" data-act="play" data-id="' + id + '" data-mode="std">' + ic('sound') + '해설 듣기</button><a class="btn hot" href="#ar-' + id + '">' + ic('lens') + 'AR 렌즈</a><a class="btn" href="' + kakao + '" target="_blank" rel="noopener">' + ic('nav') + '길찾기</a><button class="btn" data-act="checkin" data-id="' + id + '">' + ic(done ? 'check' : 'pin') + (done ? '스탬프 완료' : '도착 인증') + '</button></div>' +
       (GEO.inq && GEO.inq.motiveCard ? GEO.inq.motiveCard(s) : '') +
       '<div class="card"><div class="row"><b class="grow">30초 요약</b><button class="btn sm" data-act="play" data-id="' + id + '" data-mode="exp">' + ic('play') + '듣기</button></div><p>' + esc(s.quick) + '</p></div>' +
@@ -166,29 +185,82 @@
 
   /* ---------- 지도 ---------- */
   var mapMode = 'geo', mapCourse = '', leaf = null;
-  var MB = { w: 400, minLon: 128.262, maxLon: 128.916, minLat: 36.175, maxLat: 36.545 };
-  MB.h = Math.round(MB.w * (MB.maxLat - MB.minLat) / ((MB.maxLon - MB.minLon) * Math.cos(36.36 * Math.PI / 180)));
+  /* MB = 지도 그림에 담는 범위. 보통은 군 전체(MB0)이고, 별 코스를 고르면 들르는 곳 둘레만 확대한다(가까이 모여 있어서 군 전체로는 별이 겹친다). */
+  var MB0 = { w: 400, minLon: 128.262, maxLon: 128.916, minLat: 36.175, maxLat: 36.545 }, MB = MB0, KX = Math.cos(36.36 * Math.PI / 180);
+  MB0.h = Math.round(MB0.w * (MB0.maxLat - MB0.minLat) / ((MB0.maxLon - MB0.minLon) * KX));
+  function zoomTo(c) {
+    var P = c.stops.concat((c.opt || []).map(function (q) { return q.id; })).map(ui.place), ln = P.map(function (p) { return p.lon; }), lt = P.map(function (p) { return p.lat; });
+    var a = Math.min.apply(null, ln), b = Math.max.apply(null, ln), d = Math.min.apply(null, lt), e = Math.max.apply(null, lt), W = MB0.maxLon - MB0.minLon, H = MB0.maxLat - MB0.minLat;
+    var k = Math.min(1, Math.max((b - a) / W / 0.5, (e - d) / H / 0.66)), x = (a + b) / 2, y = (d + e) / 2;
+    return { w: MB0.w, h: MB0.h, minLon: x - W * k / 2, maxLon: x + W * k / 2, minLat: y - H * k / 2, maxLat: y + H * k / 2 };
+  }
   function px(lon, lat) { return [((lon - MB.minLon) / (MB.maxLon - MB.minLon) * MB.w), ((MB.maxLat - lat) / (MB.maxLat - MB.minLat) * MB.h)]; }
+  function starMap(c) {
+    MB = zoomTo(c);
+    var o = '<svg viewBox="0 0 ' + MB.w + ' ' + MB.h + '" role="img" aria-label="' + esc(c.name) + ' 지도. 별의 숫자는 들르는 순서">', L = 0.05, i, v;
+    for (i = Math.ceil(MB.minLon / L); i * L < MB.maxLon; i++) { v = px(i * L, 0)[0]; o += '<line class="map-grid" x1="' + v + '" y1="0" x2="' + v + '" y2="' + MB.h + '"/>' + (v > 98 ? '<text class="map-sub" x="' + (v + 3) + '" y="' + (MB.h - 5) + '">' + (i * L).toFixed(2) + '°E</text>' : ''); }
+    for (i = Math.ceil(MB.minLat / L); i * L < MB.maxLat; i++) { v = px(0, i * L)[1]; o += '<line class="map-grid" x1="0" y1="' + v + '" x2="' + MB.w + '" y2="' + v + '"/><text class="map-sub" x="4" y="' + (v - 3) + '">' + (i * L).toFixed(2) + '°N</text>'; }
+    o += countyPath();
+    var Q = c.stops.map(function (id) { var p = ui.place(id); return px(p.lon, p.lat); }), R = 15;
+    var opt = (c.opt || []).map(function (q) { var p = ui.place(q.id); return { q: q, p: px(p.lon, p.lat) }; }), off = c.stops.concat(opt.map(function (e) { return e.q.id; }));
+    var gap = function (p) { return Math.min.apply(null, Q.concat(opt.map(function (e) { return e.p; })).map(function (q) { return Math.hypot(p[0] - q[0], p[1] - q[1]); })); };
+    var inside = function (p) { return p[0] > 10 && p[0] < MB.w - 10 && p[1] > 10 && p[1] < MB.h - 10; };
+    /* 별과 별 이름, 네 귀퉁이의 표시(북쪽·축척·작은 지도)에 가리는 면 이름은 뺀다. */
+    TOWNS.forEach(function (t) { var p = px(t[1], t[2]); if (p[0] < 24 || p[0] > MB.w - 24 || p[1] < 14 || p[1] > MB.h - 10 || (p[1] < 52 && (p[0] < 64 || p[0] > 300)) || (p[0] < 124 && p[1] > MB.h - 84) || Q.concat(opt.map(function (e) { return e.p; })).some(function (q, n) { var l = c.plan.concat(c.opt || [])[n].s === 'l' ? -1 : 1; return Math.abs(p[1] - q[1]) < 18 && (p[0] - q[0]) * l > -44 && (p[0] - q[0]) * l < 110; })) return; o += town(t[0], p, 11); });
+    o += '<polyline class="map-route" points="' + Q.map(function (q) { return q.join(','); }).join(' ') + '"/>';
+    GEO.pois.forEach(function (p) { if (p.lat == null || off.indexOf(p.id) >= 0) return; var q = px(p.lon, p.lat); if (inside(q) && gap(q) > R + 6) o += square(p, q); });
+    GEO.sites.forEach(function (s) {
+      if (off.indexOf(s.id) >= 0) return; var p = px(s.lon, s.lat); if (!inside(p)) return;
+      Q.forEach(function (q) { var dx = p[0] - q[0], dy = p[1] - q[1], r = Math.hypot(dx, dy) || 1, m = R + 11; if (r < m) p = [q[0] + dx / r * m, q[1] + dy / r * m]; });
+      o += '<g class="map-pin dim" data-act="map-pin" data-id="' + s.id + '" tabindex="0" role="button" aria-label="' + esc(s.name) + '"><circle class="o" cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="' + A.CATCOL[s.cat] + '"/><text x="' + p[0] + '" y="' + (p[1] + 0.5) + '">' + s.no + '</text></g>';
+    });
+    o += countyInset();
+    var pin = function (id, q, w, n) {
+      var l = w.s === 'l';
+      o += '<g class="map-pin" data-act="map-stop" data-id="' + id + '" tabindex="0" role="button" aria-label="' + (n ? n + '번째, ' : '시간이 남으면, ') + esc(ui.place(id).name) + '"><circle cx="' + q[0] + '" cy="' + q[1] + '" r="22" fill="transparent"/>' + ui.star(q[0], q[1], n ? R : R - 3, n) + '<text class="st-l' + (n ? '' : ' may') + '" x="' + (q[0] + (l ? -R - 3 : R + 3)) + '" y="' + (q[1] + 0.5) + '" style="text-anchor:' + (l ? 'end' : 'start') + '">' + esc(w.n) + '</text></g>';
+    };
+    opt.forEach(function (e) { pin(e.q.id, e.p, e.q, 0); });
+    c.stops.forEach(function (id, n) { pin(id, Q[n], c.plan[n], n + 1); });
+    return o + mapEnd();
+  }
+  /* 군 전체에서 어디를 확대했는지 보여 주는 왼쪽 아래의 작은 지도 */
+  function countyInset() {
+    var Z = MB, w = 88, h = w * MB0.h / MB0.w; MB = MB0;
+    var g = countyPath(), a = px(Z.minLon, Z.maxLat), b = px(Z.maxLon, Z.minLat); MB = Z;
+    return '<g class="map-inset" transform="translate(8,' + (MB.h - h - 8) + ')" aria-hidden="true"><rect width="' + w + '" height="' + h + '" rx="6"/><g transform="scale(' + w / MB0.w + ')">' + g + '<rect class="z" x="' + a[0] + '" y="' + a[1] + '" width="' + (b[0] - a[0]) + '" height="' + (b[1] - a[1]) + '"/></g></g>';
+  }
+  var TOWNS = [['안계면', 128.462, 36.412], ['의성읍', 128.7, 36.352], ['금성면', 128.672, 36.243], ['점곡면', 128.79, 36.405], ['춘산면', 128.83, 36.245], ['안평면', 128.585, 36.356], ['다인면', 128.37, 36.455], ['사곡면', 128.79, 36.31], ['봉양면', 128.62, 36.305]];
+  function town(n, p, fs) { return '<text class="map-sub" x="' + p[0] + '" y="' + p[1] + '" text-anchor="middle" style="font-size:' + fs + 'px;fill:var(--ink-2)">' + n + '</text>'; }
+  function square(p, q) { return '<rect x="' + (q[0] - 3.5) + '" y="' + (q[1] - 3.5) + '" width="7" height="7" fill="var(--ink-3)" stroke="var(--card)" stroke-width="1.5"><title>' + esc(p.name) + '</title></rect>'; }
+  function countyPath() { return '<polygon class="map-county" points="' + GEO.outline.map(function (p) { return px(p[0], p[1]).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ') + '"/>'; }
+  /* 내 위치, 축척 막대, 북쪽 표시 */
+  function mapEnd() {
+    var o = '';
+    if (geo.pos) { var m = px(geo.pos.lon, geo.pos.lat); if (m[0] > -20 && m[0] < MB.w + 20 && m[1] > -20 && m[1] < MB.h + 20) o += '<circle cx="' + m[0] + '" cy="' + m[1] + '" r="13" fill="#2563eb" opacity=".2"/><circle class="map-me" cx="' + m[0] + '" cy="' + m[1] + '" r="6"/>'; }
+    var kmPx = MB.w / ((MB.maxLon - MB.minLon) * 111.32 * KX), km = kmPx < 9 ? 10 : kmPx < 20 ? 4 : 2;
+    o += '<g transform="translate(' + (MB.w - 20 - kmPx * km) + ',' + 18 + ')"><rect width="' + (kmPx * km) + '" height="4" fill="var(--ink)"/><rect width="' + (kmPx * km / 2) + '" height="4" fill="var(--card)" stroke="var(--ink)" stroke-width="1"/><text class="map-sub" x="0" y="15">0</text><text class="map-sub" x="' + (kmPx * km) + '" y="15" text-anchor="end">' + km + 'km</text></g>';
+    return o + '<g transform="translate(22,26)"><path d="M0 -14L5 6L0 2L-5 6Z" fill="var(--ink)"/><text class="map-sub" x="0" y="17" text-anchor="middle">N</text></g></svg>';
+  }
   function mapSvg() {
+    var c = mapCourse ? ui.course(mapCourse) : null; if (c && c.star) return starMap(c);
+    MB = MB0;
     var o = '<svg viewBox="0 0 ' + MB.w + ' ' + MB.h + '" role="img" aria-label="의성군 지질명소 개요도">';
     for (var lon = 128.3; lon < 128.92; lon += 0.1) { var a = px(lon, 0)[0]; o += '<line class="map-grid" x1="' + a + '" y1="0" x2="' + a + '" y2="' + MB.h + '"/><text class="map-sub" x="' + (a + 3) + '" y="' + (MB.h - 5) + '">' + lon.toFixed(1) + '°E</text>'; }
     for (var lat = 36.2; lat < 36.55; lat += 0.1) { var b = px(0, lat)[1]; o += '<line class="map-grid" x1="0" y1="' + b + '" x2="' + MB.w + '" y2="' + b + '"/><text class="map-sub" x="4" y="' + (b - 3) + '">' + lat.toFixed(1) + '°N</text>'; }
-    o += '<polygon class="map-county" points="' + GEO.outline.map(function (p) { return px(p[0], p[1]).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ') + '"/>';
-    [['안계면', 128.462, 36.412], ['의성읍', 128.7, 36.352], ['금성면', 128.672, 36.243], ['점곡면', 128.79, 36.405], ['춘산면', 128.83, 36.245], ['안평면', 128.585, 36.356], ['다인면', 128.37, 36.455], ['사곡면', 128.79, 36.31], ['봉양면', 128.62, 36.305]].forEach(function (t) { var p = px(t[1], t[2]); o += '<text class="map-sub" x="' + p[0] + '" y="' + p[1] + '" text-anchor="middle" style="font-size:9px;fill:var(--ink-2)">' + t[0] + '</text>'; });
-    if (mapCourse) { var c = GEO.courses.filter(function (x) { return x.id === mapCourse; })[0]; if (c) o += '<polyline class="map-route" points="' + c.stops.map(function (id) { var s = A.site(id); return px(s.lon, s.lat).join(','); }).join(' ') + '"/>'; }
-    GEO.pois.slice(0, 5).filter(function (p) { return p.lat != null; }).forEach(function (p) { var q = px(p.lon, p.lat); o += '<rect x="' + (q[0] - 3.5) + '" y="' + (q[1] - 3.5) + '" width="7" height="7" fill="var(--ink-3)" stroke="var(--card)" stroke-width="1.5"><title>' + esc(p.name) + '</title></rect>'; });
+    o += countyPath();
+    TOWNS.forEach(function (t) { o += town(t[0], px(t[1], t[2]), 9); });
+    if (c) o += '<polyline class="map-route" points="' + c.stops.map(function (id) { var s = ui.place(id); return px(s.lon, s.lat).join(','); }).join(' ') + '"/>';
+    GEO.pois.slice(0, 5).filter(function (p) { return p.lat != null; }).forEach(function (p) { o += square(p, px(p.lon, p.lat)); });
     var off = { jeori: [-17, 7], mancheon: [-15, -13], geumseong: [-2, 16], stromat: [10, -12], binggye: [8, 12] };
     GEO.sites.forEach(function (s) { var p = px(s.lon, s.lat), d = off[s.id] || [0, 0]; if (d[0] || d[1]) o += '<line x1="' + p[0] + '" y1="' + p[1] + '" x2="' + (p[0] + d[0]) + '" y2="' + (p[1] + d[1]) + '" stroke="' + A.CATCOL[s.cat] + '" stroke-width="1.5"/>'; o += '<g class="map-pin" data-act="map-pin" data-id="' + s.id + '" tabindex="0" role="button" aria-label="' + esc(s.name) + '"><circle class="o" cx="' + (p[0] + d[0]) + '" cy="' + (p[1] + d[1]) + '" r="10.5" fill="' + A.CATCOL[s.cat] + '"' + (S.stamps[s.id] ? ' stroke-dasharray="0"' : '') + '/><text x="' + (p[0] + d[0]) + '" y="' + (p[1] + d[1] + 0.5) + '">' + s.no + '</text></g>'; });
-    if (geo.pos) { var m = px(geo.pos.lon, geo.pos.lat); if (m[0] > -20 && m[0] < MB.w + 20 && m[1] > -20 && m[1] < MB.h + 20) o += '<circle cx="' + m[0] + '" cy="' + m[1] + '" r="13" fill="#2563eb" opacity=".2"/><circle class="map-me" cx="' + m[0] + '" cy="' + m[1] + '" r="6"/>'; }
-    var kmPx = MB.w / ((MB.maxLon - MB.minLon) * 111.32 * Math.cos(36.36 * Math.PI / 180));
-    o += '<g transform="translate(' + (MB.w - 20 - kmPx * 10) + ',' + 18 + ')"><rect width="' + (kmPx * 10) + '" height="4" fill="var(--ink)"/><rect width="' + (kmPx * 5) + '" height="4" fill="var(--card)" stroke="var(--ink)" stroke-width="1"/><text class="map-sub" x="0" y="15">0</text><text class="map-sub" x="' + (kmPx * 10) + '" y="15" text-anchor="end">10km</text></g>';
-    o += '<g transform="translate(22,26)"><path d="M0 -14L5 6L0 2L-5 6Z" fill="var(--ink)"/><text class="map-sub" x="0" y="17" text-anchor="middle">N</text></g></svg>';
-    return o;
+    return o + mapEnd();
   }
   V.views.map = function () {
-    var courseSel = '<label class="field">코스 따라가기<select id="map-course" data-change="map-course"><option value="">표시 안 함</option>' + GEO.courses.map(function (c) { return '<option value="' + c.id + '"' + (mapCourse === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>';
+    var cur = mapCourse ? ui.course(mapCourse) : null, star = cur && cur.star ? cur : null;
+    var courseSel = '<label class="field">코스 따라가기<select id="map-course" data-change="map-course"><option value="">표시 안 함</option>' + GEO.courses.map(function (c) { return '<option value="' + c.id + '"' + (mapCourse === c.id ? ' selected' : '') + '>' + esc(ui.cname(c)) + '</option>'; }).join('') + '</select></label>' +
+      (star ? ui.sec('<span class="lg-st" aria-hidden="true">★</span>' + esc(star.name), '<div class="card"><p class="small"><b>' + esc(star.time) + '</b> · ' + esc(star.d) + '</p>' + ui.stopList(star) + '<p class="small muted">' + esc(star.note) + '</p></div>', '<a href="#course-' + star.id + '">코스 안내</a>') : '');
     var seg = GEO.env.artifact ? '' : '<div class="seg" role="group" aria-label="지도 종류"><button data-act="map-mode" data-mode="geo" aria-pressed="' + (mapMode === 'geo') + '">개요도 (오프라인)</button><button data-act="map-mode" data-mode="real" aria-pressed="' + (mapMode === 'real') + '">실제 지도</button></div>';
-    var legend = '<div class="legend">' + Object.keys(A.CAT).map(function (k) { return '<span><i style="background:' + A.CATCOL[k] + '"></i>' + A.CAT[k] + '</span>'; }).join('') + '<span><i style="background:var(--ink-3);border-radius:0"></i>함께 들르는 곳</span>' + (geo.pos ? '<span><i style="background:#2563eb"></i>내 위치</span>' : '') + '</div>';
+    var legend = '<div class="legend">' + (star ? '<span><b class="lg-st" aria-hidden="true">★</b>들르는 곳(숫자는 순서)</span>' + (star.opt ? '<span><b class="lg-st" aria-hidden="true">☆</b>시간이 남으면</span>' : '') : '') + Object.keys(A.CAT).map(function (k) { return '<span><i style="background:' + A.CATCOL[k] + '"></i>' + A.CAT[k] + '</span>'; }).join('') + '<span><i style="background:var(--ink-3);border-radius:0"></i>함께 들르는 곳</span>' + (geo.pos ? '<span><i style="background:#2563eb"></i>내 위치</span>' : '') + '</div>';
     return { title: '지도', html: seg + '<div class="mapbox">' + (mapMode === 'real' ? '<div id="leaf"></div>' : mapSvg() + legend) + '</div>' +
       (geo.pos || GEO.env.artifact ? '' : '<button class="btn block" data-act="loc-on">' + ic('nav') + '내 위치 표시하기</button>') + courseSel +
       ui.sec('명소 번호', '<div class="stack">' + GEO.sites.map(ui.siteRow).join('') + '</div>') +
@@ -199,12 +271,28 @@
   V.acts['map-mode'] = function (t) { mapMode = t.dataset.mode; V.render(true); };
   V.acts['map-course'] = function (t) { mapCourse = t.value; V.render(true); };
   V.acts['map-pin'] = function (t) { var s = A.site(t.dataset.id), d = geo.toSite(s); A.sheet('<span class="eyebrow">' + ('0' + s.no).slice(-2) + ' · ' + esc(s.fm) + '</span><h2 class="h2">' + esc(s.name) + '</h2><p>' + esc(s.quick) + '</p>' + (d != null ? '<p class="mono small muted">여기서 ' + A.fmtDist(d) + '</p>' : '') + '<a class="btn primary block" href="#site-' + s.id + '" data-act="close-sheet">자세히 보기</a><a class="btn block" target="_blank" rel="noopener" href="https://map.kakao.com/link/to/' + encodeURIComponent(s.name) + ',' + s.lat + ',' + s.lon + '">' + ic('nav') + '카카오맵 길찾기</a>'); };
+  /* 별을 눌렀을 때: 지질명소는 번호를 누른 것과 같고, 함께 들르는 곳은 그곳에서 할 일을 보여 준다. */
+  V.acts['map-stop'] = function (t) {
+    var id = t.dataset.id; if (A.site(id)) return V.acts['map-pin'](t);
+    var p = ui.place(id), c = ui.course(mapCourse), n = c ? c.stops.indexOf(id) : -1, q = c && (n >= 0 ? c.plan[n] : (c.opt || []).filter(function (e) { return e.id === id; })[0]); if (!p) return;
+    A.sheet('<span class="eyebrow">' + (q ? esc(c.name) + ' · ' + (n >= 0 ? (n + 1) + '번째' : '시간이 남으면') : '함께 들르는 곳') + '</span><h2 class="h2">' + esc(p.name) + '</h2><p>' + esc(q ? q.x : p.d) + '</p>' + (p.x ? '<a class="btn primary block" href="#poi-' + id + '" data-act="close-sheet">자세히 보기</a>' : '') + '<a class="btn block" target="_blank" rel="noopener" href="' + ui.wayTo(p) + '">' + ic('nav') + '카카오맵 길찾기</a>');
+  };
   function startLeaf() {
     var boot = function () { var el = $('#leaf'); if (!el || !window.L) return; var L = window.L; leaf = L.map(el, { attributionControl: true }).setView([36.33, 128.63], 10);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).on('tileerror', function () { if (!startLeaf.warned) { startLeaf.warned = true; A.toast('지도 타일을 불러오지 못했어요. 인터넷 연결을 확인하세요.'); } }).addTo(leaf);
       L.polygon(GEO.outline.map(function (p) { return [p[1], p[0]]; }), { color: '#1f6b45', weight: 2, fill: false }).addTo(leaf);
-      GEO.sites.forEach(function (s) { L.circleMarker([s.lat, s.lon], { radius: 9, color: '#fff', weight: 2, fillColor: A.CATCOL[s.cat], fillOpacity: 1 }).addTo(leaf).bindTooltip(s.no + '. ' + s.name).on('click', function () { V.acts['map-pin']({ dataset: { id: s.id } }); }); });
-      if (mapCourse) { var c = GEO.courses.filter(function (x) { return x.id === mapCourse; })[0]; if (c) L.polyline(c.stops.map(function (id) { var s = A.site(id); return [s.lat, s.lon]; }), { color: '#c2410c', dashArray: '6 6' }).addTo(leaf); }
+      var c = mapCourse ? ui.course(mapCourse) : null, star = c && c.star;
+      GEO.sites.forEach(function (s) { if (star && c.stops.indexOf(s.id) >= 0) return; L.circleMarker([s.lat, s.lon], { radius: star ? 6 : 9, color: '#fff', weight: 2, fillColor: A.CATCOL[s.cat], fillOpacity: star ? 0.75 : 1 }).addTo(leaf).bindTooltip(s.no + '. ' + s.name).on('click', function () { V.acts['map-pin']({ dataset: { id: s.id } }); }); });
+      if (c) {
+        var pts = c.stops.map(function (id) { var s = ui.place(id); return [s.lat, s.lon]; });
+        L.polyline(pts, { color: '#c2410c', dashArray: '6 6' }).addTo(leaf);
+        if (star) {
+          var all = pts.slice(), pin = function (id, at, q, n) { L.marker(at, { icon: L.divIcon({ className: 'lf-st', html: ui.starIcon(n), iconSize: [40, 40], iconAnchor: [20, 20] }), alt: (n ? n + '번째, ' : '시간이 남으면, ') + ui.place(id).name }).addTo(leaf).bindTooltip(q.n, { permanent: true, direction: q.s === 'l' ? 'left' : 'right', offset: [q.s === 'l' ? -14 : 14, 0], className: 'lf-tt' }).on('click', function () { V.acts['map-stop']({ dataset: { id: id } }); }); };
+          (c.opt || []).forEach(function (q) { var p = ui.place(q.id), at = [p.lat, p.lon]; all.push(at); pin(q.id, at, q, 0); });
+          c.stops.forEach(function (id, n) { pin(id, pts[n], c.plan[n], n + 1); });
+          leaf.fitBounds(all, { padding: [56, 56] });
+        }
+      }
       if (geo.pos) L.circleMarker([geo.pos.lat, geo.pos.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(leaf); };
     if (window.L) return boot();
     var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);

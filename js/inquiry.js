@@ -263,7 +263,7 @@
     var c = counts(), p = S.profile, tails = c.list.filter(function (x) { return x.r.f; }), pick = S.reflect.pick;
     var head = '<div class="card report-head"><span class="eyebrow">Field Inquiry Report</span><h2 class="h-display" style="font-size:1.5rem">나의 의성 지질 탐구 보고서</h2>' +
       '<p class="small">' + (p.name ? esc(p.name) + (p.cls ? ' · ' + esc(p.cls) : '') : '<a href="#pass">답사 패스에서 이름을 적어 주세요</a>') + '<br><span class="muted">' + when(Date.now()) + '</span></p>' +
-      '<div class="chips"><span class="chip ok">탐구 ' + c.ans + '개</span><span class="chip tailchip">' + tic() + '꼬리 질문 ' + c.tail + '개</span><span class="chip">스탬프 ' + A.stampCount() + ' / 12</span></div></div>';
+      '<div class="chips"><span class="chip ok">탐구 ' + c.ans + '개</span><span class="chip tailchip">' + tic() + '꼬리 질문 ' + c.tail + '개</span><span class="chip">스탬프 ' + A.stampCount() + ' / ' + GEO.sites.length + '</span></div></div>';
     if (!c.list.length) {
       return { title: '탐구 보고서', back: true, html: head + storySec() + '<div class="card flat"><b>아직 적은 탐구가 없어요</b><p class="small">명소 화면 아래쪽의 <b>탐구 활동</b>에서 해 보고 싶은 탐구를 골라 답을 적어 보세요. 답을 쓴 뒤 더 궁금해진 것은 꼬리 질문으로 남기면, 여기에 탐구 질문 → 나의 답 → 꼬리 질문 순서로 모입니다.</p><a class="btn primary" href="#sites">' + ic('pin') + '명소 고르기</a></div>' };
     }
@@ -298,7 +298,7 @@
 
   /* ---------- 내보내기 ---------- */
   INQ.text = function () {
-    var c = counts(), p = S.profile, pick = S.reflect.pick, out = '의성 지질답사 탐구 보고서\n' + (p.name ? p.name + (p.cls ? ' (' + p.cls + ')' : '') + '\n' : '') + when(Date.now()) + ' · 탐구 ' + c.ans + '개 · 꼬리 질문 ' + c.tail + '개 · 스탬프 ' + A.stampCount() + '/12\n';
+    var c = counts(), p = S.profile, pick = S.reflect.pick, out = '의성 지질답사 탐구 보고서\n' + (p.name ? p.name + (p.cls ? ' (' + p.cls + ')' : '') + '\n' : '') + when(Date.now()) + ' · 탐구 ' + c.ans + '개 · 꼬리 질문 ' + c.tail + '개 · 스탬프 ' + A.stampCount() + '/' + GEO.sites.length + '\n';
     var tails = c.list.filter(function (x) { return x.r.f; }), mm = mainMot();
     out += '\n[나의 탐구 이야기]\n';
     if (mm) {
@@ -322,7 +322,7 @@
     var c = counts(), p = S.profile, pick = S.reflect.pick, tails = c.list.filter(function (x) { return x.r.f; });
     var css = 'body{font:15px/1.75 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;max-width:760px;margin:24px auto;padding:0 18px;color:#17231f}h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.1rem;margin:28px 0 10px;padding-bottom:4px;border-bottom:2px solid #1f6b45}.meta{color:#4c5c55}.site{border:1px solid #d6dcd1;border-radius:12px;padding:12px 14px;margin:12px 0;break-inside:avoid}.site h3{margin:0 0 8px;font-size:1.05rem}.q{background:#f6f8f3;border-radius:8px;padding:8px 10px}.a{padding:8px 10px;border-left:3px solid #1f6b45;margin:8px 0 0 10px}.t{margin:8px 0 0 26px;padding:8px 12px;border:2px solid #c2410c;background:#fbe6d8;border-radius:10px;font-weight:600}.lab{display:block;font-size:.75rem;font-weight:700;color:#7a8a83;letter-spacing:.04em}.t .lab{color:#c2410c}ol li{margin:4px 0}.star{color:#c2410c;font-weight:700}img{width:31%;margin:8px 1% 0 0;border-radius:8px;vertical-align:top}.rf p{margin:2px 0 12px;white-space:pre-wrap}.motive{padding:10px 14px;border:2px solid #1f6b45;border-radius:10px;font-weight:700}.motive mark{background:#dcebdf;color:inherit;padding:0 3px;border-radius:3px}.blk{padding:8px 12px;border-radius:8px;background:#f6f8f3;margin:6px 0}.blk.want{background:#dcebdf}.blk p{margin:2px 0 0;white-space:pre-wrap}.dn{text-align:center;color:#7a8a83;font-size:.8rem;line-height:1}.other{margin:4px 0;color:#4c5c55}@media print{body{margin:0}}';
     return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>의성 지질답사 탐구 보고서</title><style>' + css + '</style></head><body>' +
-      '<h1>나의 의성 지질 탐구 보고서</h1><p class="meta">' + [esc(p.name), esc(p.cls), when(Date.now())].filter(function (x) { return x; }).join(' · ') + '<br>탐구 ' + c.ans + '개 · 꼬리 질문 ' + c.tail + '개 · 스탬프 ' + A.stampCount() + '/12</p>' +
+      '<h1>나의 의성 지질 탐구 보고서</h1><p class="meta">' + [esc(p.name), esc(p.cls), when(Date.now())].filter(function (x) { return x; }).join(' · ') + '<br>탐구 ' + c.ans + '개 · 꼬리 질문 ' + c.tail + '개 · 스탬프 ' + A.stampCount() + '/' + GEO.sites.length + '</p>' +
       '<h2>나의 탐구 이야기</h2>' + (function (mm) {
         if (!mm) return '<p class="meta">(쓰지 않음)</p>';
         var sx = storyInq(mm.s.id), dn = '<div class="dn">▼</div>';
