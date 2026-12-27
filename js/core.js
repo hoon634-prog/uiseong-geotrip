@@ -157,13 +157,43 @@
         return voice.load(f).then(function (x) { return !!x; });
       }).catch(function () { return false; });
     },
-    /* 답사 전에: 목소리 파일을 모두 받아 둔다(서비스 워커가 기기에 저장). prog(끝난 수, 전체, 찾은 수) */
+    /* 받은 파일을 이 기기에 저장해 주는 서비스 워커가 켜져 있는지: 'ok' 켜짐, 'wait' 아직(앱을 다시 열면 켜짐), 'none' 저장할 수 없는 화면(다른 앱 안에서 연 화면 등).
+       앱을 처음 연 직후에는 켜지는 데 몇 초 걸려서 잠깐 기다린다 */
+    keeper: function () {
+      var sw = null; try { sw = navigator.serviceWorker; } catch (e) { }
+      if (!sw || !window.caches) return Promise.resolve('none');
+      if (sw.controller) return Promise.resolve('ok');
+      return sw.getRegistration().then(function (r) {
+        if (!r) return 'none';
+        return new Promise(function (done) {
+          var t = setTimeout(function () { done(sw.controller ? 'ok' : 'wait'); }, 15000);
+          sw.addEventListener('controllerchange', function () { clearTimeout(t); done('ok'); });
+        });
+      }).catch(function () { return 'none'; });
+    },
+    /* 이 기기에 정말로 저장된 해설 파일 수(sw.js의 목소리 보관함을 센다) */
+    saved: function () {
+      if (!window.caches) return Promise.resolve(0);
+      return caches.keys().then(function (ks) {
+        return Promise.all(ks.filter(function (k) { return /^geotrip-voice-/.test(k); }).map(function (k) { return caches.open(k).then(function (c) { return c.keys(); }); }));
+      }).then(function (ls) {
+        var has = {};
+        ls.forEach(function (l) { l.forEach(function (q) { var m = /\/audio\/([^\/?]+)\.mp3(?:\?|$)/.exec(q.url); if (m) has[m[1]] = 1; }); });
+        return guide.units().filter(function (u) { return has[u.f]; }).length;
+      }).catch(function () { return 0; });
+    },
+    /* 서비스 워커는 받은 파일을 조금 뒤에 저장하므로, want개가 될 때까지 4초 안에서 기다리며 센다 */
+    settle: function (want) {
+      var k = 0;
+      return new Promise(function (done) { (function look() { voice.saved().then(function (n) { if (n >= want || ++k > 10) done(n); else setTimeout(look, 400); }); })(); });
+    },
+    /* 답사 전에: 목소리 파일을 모두 받아 둔다(서비스 워커가 기기에 저장). prog(끝난 수, 전체, 찾은 수). 결과의 found는 받은 수, saved는 저장된 것을 확인한 수 */
     scan: function (prog) {
       var list = guide.units(), i = 0, run = 0, found = 0, bytes = 0, fin = false;
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { }); } catch (e) { }
       return new Promise(function (done) {
         function next() {
-          if (i >= list.length) { if (!run && !fin) { fin = true; done({ total: list.length, found: found, bytes: bytes }); } return; }
+          if (i >= list.length) { if (!run && !fin) { fin = true; voice.settle(found).then(function (n) { done({ total: list.length, found: found, bytes: bytes, saved: n }); }); } return; }
           var u = list[i++]; run++;
           voice.load(u.f).then(function (r) { return r ? r.arrayBuffer().then(function (b) { found++; bytes += b.byteLength; }) : null; })
             .catch(function () { }).then(function () { run--; if (prog) prog(i - run, list.length, found); next(); });

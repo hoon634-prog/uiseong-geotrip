@@ -374,6 +374,13 @@
     function wedge(m, x, y0, d, tw, ang, p) { var A = [], Bp = [], n = 10, ca = Math.cos(ang), sa = Math.sin(ang); for (var k = 0; k <= n; k++) { var t = k / n, wd = tw * Math.pow(1 - t, 0.85) + 0.3, cx = x + Math.sin(t * 5 + p) * tw * 0.3 + sa * d * t, cy = y0 + ca * d * t; A.push([cx - wd + Math.sin(k * 2.3 + p) * tw * 0.1, cy]); Bp.push([cx + wd + Math.sin(k * 1.7 + p) * tw * 0.1, cy]); } path(m, A.concat(Bp.reverse())); m.fill(); }
     function cracks(m) { xs.forEach(function (x, k) { wedge(m, w * x, h * 0.28, h * ds[k], tws[k], 0, ph[k]); if (k === 6) wedge(m, w * x + tws[k] * 0.2, h * 0.28 + h * ds[k] * 0.42, h * ds[k] * 0.5, tws[k] * 0.45, -0.45, 2); }); }
     relief(c, cracks, { fill: SAND, ftex: 0.55, cast: u * 0.45, ca: 0.35, cc: '#200a16', raise: true, d: u * 0.35, lit: '#fff3d8', dark: '#3b1f2c', la: 0.45, da: 0.55 });
+    /* 연구하려고 암석을 뽑아낸 동그란 구멍들: 둘째 틈의 모래 띠를 따라 줄지어 있다(난수를 쓰지 않아 다른 배치는 그대로다) */
+    [0.335, 0.36, 0.386, 0.413, 0.441].forEach(function (y, k) {
+      var t = (y - 0.28) / ds[1], hw = tws[1] * Math.pow(1 - t, 0.85), r = Math.max(1.3, Math.min(hw * 0.5, u * 0.62)), hx = w * xs[1] + Math.sin(t * 5 + ph[1]) * tws[1] * 0.3 + (k % 2 ? 0.16 : -0.14) * hw, hy = h * y;
+      c.fillStyle = '#241812'; c.beginPath(); c.arc(hx, hy, r, 0, TAU); c.fill();
+      c.lineCap = 'round'; c.lineWidth = Math.max(0.6, r * 0.34); c.strokeStyle = 'rgba(196,170,126,.75)'; c.beginPath(); c.arc(hx, hy, r * 0.8, 0.1, 1.5); c.stroke();
+      c.lineWidth = Math.max(0.5, r * 0.2); c.strokeStyle = 'rgba(58,36,24,.75)'; c.beginPath(); c.arc(hx, hy, r * 1.08, 0, TAU); c.stroke();
+    });
     bedLine(c, m1, Math.max(0.6, u * 0.18), 'rgba(60,30,40,.25)');
     bedLine(c, m2, Math.max(0.8, u * 0.3), 'rgba(40,15,25,.45)', 'rgba(255,245,225,.3)');
     streaks(c, 0, h * 0.13, w, h * 0.7, Math.round(w / u * 0.5), '#2a1520', 0.16, R, u * 0.7);

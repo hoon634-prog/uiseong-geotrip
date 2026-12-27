@@ -264,7 +264,7 @@
     return { title: '지도', html: seg + '<div class="mapbox">' + (mapMode === 'real' ? '<div id="leaf"></div>' : mapSvg() + legend) + '</div>' +
       (geo.pos || GEO.env.artifact ? '' : '<button class="btn block" data-act="loc-on">' + ic('nav') + '내 위치 표시하기</button>') + courseSel +
       ui.sec('명소 번호', '<div class="stack">' + GEO.sites.map(ui.siteRow).join('') + '</div>') +
-      '<p class="small muted">개요도의 위치는 카카오맵에 등록된 지질명소 좌표이며, 군 경계는 © OpenStreetMap contributors 자료를 단순화했습니다.</p>',
+      '<p class="small muted">개요도의 위치는 카카오맵에 등록된 지질명소 좌표이며(해망산은 실제 노두 자리로 바로잡음), 군 경계는 © OpenStreetMap contributors 자료를 단순화했습니다.</p>',
       init: function () { leaf = null; if (mapMode === 'real') startLeaf(); } };
   };
   V.setMapCourse = function (id) { mapCourse = id; };
@@ -309,23 +309,40 @@
   };
 
   /* ---------- 오디오 가이드 ---------- */
-  /* 해설 음성 파일 미리 받기(답사 전에 와이파이에서) */
-  var VSC = { busy: false, a: 0, b: 0, res: null };
+  /* 해설 음성 파일 미리 받기(답사 전에 와이파이에서). have는 이 기기에 정말로 저장된 파일 수(아직 세지 않았으면 null).
+     받은 수가 아니라 저장된 것을 확인한 수만 ‘저장되어 있어요’라고 말한다 */
+  var VSC = { busy: false, a: 0, b: 0, res: null, have: null };
+  var NOKEEP = {
+    none: ['이 화면에서는 음성 파일을 이 기기에 저장할 수 없어요.', '카카오톡 같은 앱 안에서 열었다면, 메뉴에서 ‘다른 브라우저로 열기’를 눌러 사파리나 크롬으로 연 다음 거기서 다시 눌러 주세요. 인터넷이 되는 곳에서는 지금도 그대로 들을 수 있어요.'],
+    wait: ['아직 저장할 준비가 되지 않았어요.', '앱을 닫았다가 다시 열고 한 번 더 눌러 주세요.']
+  };
+  function voiceMsg() {
+    var r = VSC.res, all = guide.units().length, n = VSC.have || 0;
+    if (VSC.busy) return '<p class="small" id="vsc-msg">' + (VSC.b ? '받는 중… ' + VSC.a + ' / ' + VSC.b : '저장할 준비를 하는 중…') + '</p>';
+    if (r && r.no) return '<p class="small"><b>' + NOKEEP[r.no][0] + '</b> ' + NOKEEP[r.no][1] + '</p>';
+    if (n >= all) return '<p class="small">해설 음성 파일 <b>' + n + '개</b>' + (r && r.bytes ? '(약 ' + Math.round(r.bytes / 1048576) + 'MB)' : '') + '가 모두 이 기기에 저장되어 있어요. 현장에서 인터넷이 없어도 같은 목소리로 들을 수 있어요.</p>';
+    if (r && !r.found) return '<p class="small"><b>해설 음성 파일을 받지 못했어요.</b> 인터넷 연결을 확인하고 다시 눌러 주세요. 파일이 없는 부분은 기기 음성이 읽습니다.</p>';
+    if (r) return '<p class="small">해설 음성 파일 ' + all + '개 가운데 <b>' + n + '개</b>만 이 기기에 저장되었어요. ' + (n < r.found ? '휴대폰의 남은 저장 공간을 확인하고 ' : '인터넷이 잘 되는 곳에서 ') + '‘다시 받기’를 눌러 주세요. 저장되지 않은 부분은 들을 때 인터넷으로 받고, 인터넷이 없으면 기기 음성이 읽습니다.</p>';
+    if (n) return '<p class="small">해설 음성 파일 ' + all + '개 가운데 <b>' + n + '개</b>가 이 기기에 저장되어 있어요. 답사 전에 와이파이에서 ‘미리 받기’를 누르면 나머지도 저장해서 현장에서 인터넷 없이 들을 수 있어요.</p>';
+    return '<p class="small muted">해설 음성 파일이 올라와 있으면 그 목소리로 들려줍니다. 답사 전에 와이파이에서 ‘미리 받기’를 누르면 현장에서 인터넷 없이도 들을 수 있어요.</p>';
+  }
   function voiceCard() {
     if (GEO.env.artifact) return '';
-    var r = VSC.res, mb = r ? Math.max(0.1, Math.round(r.bytes / 104857.6) / 10) : 0;
-    return '<div class="card"><div class="row" style="gap:8px"><span class="ic-round">' + ic('sound') + '</span><b class="grow">해설 음성 파일</b></div>' +
-      (VSC.busy ? '<p class="small" id="vsc-msg">받는 중… ' + VSC.a + ' / ' + VSC.b + '</p>'
-        : r ? (r.found ? '<p class="small">해설 음성 파일 <b>' + r.found + '개</b>(약 ' + mb + 'MB)를 이 기기에 받아 두었어요. 현장에서 인터넷이 없어도 같은 목소리로 들을 수 있어요. 파일이 없는 부분은 기기 음성이 읽습니다.</p>' : '<p class="small">아직 올라온 해설 음성 파일이 없어요. 지금은 기기 음성으로 읽어 줍니다.</p>')
-        : '<p class="small muted">해설 음성 파일이 올라와 있으면 그 목소리로 들려줍니다. 답사 전에 와이파이에서 ‘미리 받기’를 누르면 현장에서 인터넷 없이도 들을 수 있어요.</p>') +
+    return '<div class="card" id="vsc"><div class="row" style="gap:8px"><span class="ic-round">' + ic('sound') + '</span><b class="grow">해설 음성 파일</b></div>' + voiceMsg() +
       (GEO.voice.any && GEO.voiceNote ? '<p class="small muted">' + esc(GEO.voiceNote) + '</p>' : '') +
-      '<button class="btn block" data-act="voice-scan"' + (VSC.busy ? ' disabled' : '') + '>' + ic('check') + (VSC.busy ? '받는 중…' : r ? '다시 받기' : '해설 음성 미리 받기') + '</button></div>';
+      '<button class="btn block" data-act="voice-scan"' + (VSC.busy ? ' disabled' : '') + '>' + ic('check') + (VSC.busy ? '받는 중…' : VSC.res || VSC.have >= guide.units().length ? '다시 받기' : '해설 음성 미리 받기') + '</button></div>';
   }
+  function voiceShow() { var el = $('#vsc'); if (el) el.outerHTML = voiceCard(); }
+  /* 화면을 열 때 저장된 파일을 센다(목소리를 새로 바꾸면 예전에 받아 둔 파일은 지워지므로 다시 받아야 한다) */
+  function voiceCount() { if (GEO.env.artifact || VSC.busy) return; GEO.voice.saved().then(function (n) { if (VSC.busy || n === VSC.have) return; VSC.have = n; voiceShow(); }); }
   V.acts['voice-scan'] = function () {
-    if (VSC.busy) return; VSC.busy = true; VSC.a = 0; VSC.b = guide.units().length; V.render(true);
-    GEO.voice.scan(function (a, b) { VSC.a = a; VSC.b = b; var el = $('#vsc-msg'); if (el) el.textContent = '받는 중… ' + a + ' / ' + b; }).then(function (r) {
-      VSC.busy = false; VSC.res = r; if (location.hash === '#audio') V.render(true);
-      A.toast(r.found ? '해설 음성 파일 ' + r.found + '개를 받아 두었어요.' : '아직 올라온 해설 음성 파일이 없어요.');
+    if (VSC.busy) return; VSC.busy = true; VSC.a = VSC.b = 0; VSC.res = null; voiceShow();
+    GEO.voice.keeper().then(function (k) {
+      if (k !== 'ok') return { no: k };
+      return GEO.voice.scan(function (a, b) { VSC.a = a; VSC.b = b; var el = $('#vsc-msg'); if (el) el.textContent = '받는 중… ' + a + ' / ' + b; });
+    }).then(function (r) {
+      VSC.busy = false; VSC.res = r; if (!r.no) VSC.have = r.saved; voiceShow();
+      A.toast(r.no ? NOKEEP[r.no][0] : r.saved >= r.total ? '해설 음성 파일 ' + r.saved + '개를 이 기기에 저장했어요.' : r.found ? '해설 음성 파일 ' + r.total + '개 가운데 ' + r.saved + '개만 저장했어요.' : '해설 음성 파일을 받지 못했어요.');
     });
   };
   /* 목소리 고르기: 이 기기의 한국어 목소리를 자연스러운 순서로 보여 주고 들어 볼 수 있게 한다 */
@@ -360,7 +377,7 @@
   guide.onvoices = function () { if (location.hash === '#audio' && !(document.activeElement && document.activeElement.tagName === 'SELECT')) V.render(true); };
   V.views.audio = function () {
     var m = S.prefs.mode || 'std';
-    return { title: '오디오 가이드', back: true, html:
+    return { title: '오디오 가이드', back: true, init: voiceCount, html:
       (guide.ok ? '' : '<div class="banner warn">' + ic('info') + '<span>이 브라우저는 기기 음성 읽기를 지원하지 않아요. 해설 음성 파일이 있는 부분만 소리로 나오고, 나머지는 각 명소의 해설을 글로 읽어 주세요.</span></div>') +
       '<div class="card"><h2 class="h2">해설 길이 고르기</h2><div class="seg" role="group"><button data-act="pref" data-k="mode" data-v="std" aria-pressed="' + (m === 'std') + '">표준 해설 (명소당 2~3분)</button><button data-act="pref" data-k="mode" data-v="exp" aria-pressed="' + (m === 'exp') + '">핵심만 (약 30초)</button></div><label class="field">읽는 속도<select data-change="pref-rate"><option value="0.85"' + (S.prefs.rate == 0.85 ? ' selected' : '') + '>천천히</option><option value="1"' + (S.prefs.rate == 1 ? ' selected' : '') + '>보통</option><option value="1.2"' + (S.prefs.rate == 1.2 ? ' selected' : '') + '>빠르게</option></select></label>' + voicePick() + '<b>낱말 풀이</b><div class="seg" role="group"><button data-act="pref" data-k="words" data-v="true" aria-pressed="' + (S.prefs.words !== false) + '">해설 전에 먼저 듣기</button><button data-act="pref" data-k="words" data-v="false" aria-pressed="' + (S.prefs.words === false) + '">건너뛰기</button></div><p class="small muted">해설 음성 파일이 있으면 그 목소리로, 없으면 이 기기에서 가장 자연스러운 한국어 목소리로 읽어 줍니다. 이어폰을 준비하면 현장에서 듣기 좋아요. 한 번 열어 둔 뒤에는 인터넷 없이도 작동합니다.</p></div>' +
       voiceCard() +
